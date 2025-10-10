@@ -3,7 +3,7 @@
 *.tmp
 
 # Ignorar ficheiros Python compilados
-__pycache__/
+_pycache_/
 *.pyc
 
 # Ignorar ficheiros de configuração locais
