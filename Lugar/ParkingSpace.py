@@ -1,0 +1,78 @@
+import socket
+import random
+import time
+import logging
+from datetime import datetime
+from config import HOST, PORT, BUFFER, INTERVAL
+
+def get_probabilities():
+    """Define PO e PL dinamicamente conforme a hora do dia."""
+    hour = datetime.now().hour
+    if 7 <= hour < 10:
+        PO, PL = 0.7, 0.2
+    elif 12 <= hour < 14:
+        PO, PL = 0.5, 0.5
+    elif 17 <= hour < 19:
+        PO, PL = 0.6, 0.3
+    elif 20 <= hour or hour < 6:
+        PO, PL = 0.1, 0.8
+    else:
+        PO, PL = 0.3, 0.4
+    return PO, PL
+
+class ParkingSpace:
+    """Simula um lugar de estacionamento que comunica com o Parque via TCP."""
+
+    def __init__(self):
+        self.id = None
+        self.state = "FREE"
+        self.conn = None
+
+    def connect(self):
+        """Liga-se ao servidor do Parque e pede um ID único."""
+        self.conn = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self.conn.connect((HOST, PORT))
+        logging.info("Ligação estabelecida com o Parque.")
+        self.conn.sendall(b"REQ_ID\n")
+        reply = self.conn.recv(BUFFER).decode().strip()
+        if reply.startswith("ACK_ID"):
+            _, sid = reply.split()
+            self.id = int(sid)
+            logging.info(f"[{self.id}] ID atribuído pelo Parque.")
+        else:
+            raise ConnectionError(f"Erro ao obter ID: {reply}")
+
+    def decide_state_change(self):
+        """Decide se o estado muda, com base nas probabilidades PO e PL (relógio)."""
+        PO, PL = get_probabilities()
+        if self.state == "FREE":
+            if random.random() < PO:
+                self.state = "OCCUPIED"
+                return True
+        elif self.state == "OCCUPIED":
+            if random.random() < PL:
+                self.state = "FREE"
+                return True
+        return False
+
+    def send_status(self):
+        """Envia o estado atual ao Parque."""
+        msg = f"STATUS {self.id} {self.state}\n"
+        self.conn.sendall(msg.encode())
+        reply = self.conn.recv(BUFFER).decode().strip()
+        logging.info(f"[{self.id}] Estado: {self.state} → {reply}")
+
+    def run(self):
+        """Simula o funcionamento contínuo do sensor."""
+        if not self.conn:
+            self.connect()
+        try:
+            while True:
+                changed = self.decide_state_change()
+                if changed:
+                    self.send_status()
+                time.sleep(INTERVAL)
+        except KeyboardInterrupt:
+            logging.info(f"[{self.id}] Sensor desligado.")
+        finally:
+            self.conn.close()
