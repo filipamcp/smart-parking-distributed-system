@@ -1,6 +1,6 @@
 # parking_lot.py
 
-from ParkingState import ParkingState
+from Parque.ParkingState import ParkingState
 
 class ParkingLot:
     """Representa o parque de estacionamento completo."""

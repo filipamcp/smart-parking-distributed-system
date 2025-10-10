@@ -1,6 +1,6 @@
 import threading
 import logging
-from ParkingSpace import ParkingSpace
+from Lugar.ParkingSpace import ParkingSpace
 
 def main():
     logging.basicConfig(level=logging.INFO, format="[%(levelname)s] %(message)s")

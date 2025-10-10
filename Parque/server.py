@@ -4,7 +4,7 @@ import logging
 from concurrent.futures import ThreadPoolExecutor
 
 from config import HOST, PORT, BUFFER, MAX_WORKERS
-from ParkingLot import ParkingLot
+from Parque.ParkingLot import ParkingLot
 
 # =====================================
 def process_message(msg, lot: ParkingLot):
