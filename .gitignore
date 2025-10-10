@@ -1,2 +1,24 @@
-.idea/
+# Ignorar ficheiros temporários / logs
+*.log
+*.tmp
+
+# Ignorar ficheiros Python compilados
+__pycache__/
+*.pyc
+
+# Ignorar ficheiros de configuração locais
 config.py
+.env
+
+# Ignorar a tua venv
+.venv/
+venv/
+
+# Ignorar relatórios, datasets, ou ficheiros grandes
+*.csv
+*.xlsx
+*.pdf
+
+# Ignorar diretórios de IDEs
+.vscode/
+.idea/
