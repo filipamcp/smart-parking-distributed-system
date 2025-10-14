@@ -58,21 +58,40 @@ class ParkingSpace:
     def send_status(self):
         """Envia o estado atual ao Parque."""
         msg = f"STATUS {self.id} {self.state}\n"
-        self.conn.sendall(msg.encode())
-        reply = self.conn.recv(BUFFER).decode().strip()
-        logging.info(f"[{self.id}] Estado: {self.state} → {reply}")
+        try:
+            self.conn.sendall(msg.encode())
+            reply = self.conn.recv(BUFFER).decode().strip()
+            logging.info(f"[{self.id}] Estado: {self.state} → {reply}")
+        except (BrokenPipeError, ConnectionResetError):
+            logging.warning(f"[{self.id}] Ligação encerrada pelo servidor.")
+        except Exception as e:
+            logging.error(f"[{self.id}] Erro ao enviar estado: {e}")
 
     def run(self):
         """Simula o funcionamento contínuo do sensor."""
         if not self.conn:
             self.connect()
         try:
+            start = time.time()
             while True:
                 changed = self.decide_state_change()
                 if changed:
                     self.send_status()
+
+                # simulação dura 60 segundos
+                if time.time() - start > 60:
+                    logging.info(f"[{self.id}] Simulação concluída — a encerrar ligação.")
+                    # fecho aplicacional
+                    try:
+                        self.conn.sendall(b"BYE\n")
+                        self.conn.shutdown(socket.SHUT_RDWR)
+                    except Exception as e:
+                        logging.warning(f"[{self.id}] Erro ao encerrar ligação: {e}")
+                    break
+
                 time.sleep(INTERVAL)
         except KeyboardInterrupt:
-            logging.info(f"[{self.id}] Sensor desligado.")
+            logging.info(f"[{self.id}] Sensor desligado manualmente.")
         finally:
             self.conn.close()
+            logging.info(f"[{self.id}] Ligação encerrada com sucesso.")

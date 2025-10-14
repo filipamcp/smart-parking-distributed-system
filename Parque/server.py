@@ -1,10 +1,9 @@
-# server.py
 import socket
 import logging
 from concurrent.futures import ThreadPoolExecutor
-
 from config import HOST, PORT, BUFFER, MAX_WORKERS
 from Parque.ParkingLot import ParkingLot
+
 
 # =====================================
 def process_message(msg, lot: ParkingLot):
@@ -37,6 +36,7 @@ def process_message(msg, lot: ParkingLot):
     else:
         return "ERROR UNKNOWN_CMD"
 
+
 # =====================================
 def handle_space(conn, addr, lot: ParkingLot):
     logging.info(f"[+] Ligação estabelecida com {addr}")
@@ -46,12 +46,20 @@ def handle_space(conn, addr, lot: ParkingLot):
             while True:
                 data = conn.recv(BUFFER)
                 if not data:
+                    logging.info(f"[{addr}] Cliente fechou ligação.")
                     break
                 buffer += data.decode()
                 while '\n' in buffer:
                     msg, buffer = buffer.split('\n', 1)
                     if not msg.strip():
                         continue
+
+                    # Fecho aplicacional do cliente
+                    if msg.strip().upper() == "BYE":
+                        logging.info(f"[{addr}] Cliente terminou sessão com BYE.")
+                        conn.shutdown(socket.SHUT_RDWR)
+                        return
+
                     reply = process_message(msg, lot)
                     conn.sendall((reply + "\n").encode())
     except Exception as e:
@@ -60,11 +68,11 @@ def handle_space(conn, addr, lot: ParkingLot):
         conn.close()
         logging.info(f"[-] Ligação terminada com {addr}")
 
+
 # =====================================
 def main():
     logging.basicConfig(level=logging.INFO, format="[%(levelname)s] %(message)s")
 
-    # Criação do parque com informação completa
     lot = ParkingLot(
         name="Parque do Campus de Azurem",
         latitude=41.45043889,
@@ -84,9 +92,17 @@ def main():
         logging.info(f"A escutar em {HOST}:{PORT}")
 
         with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
-            while True:
-                conn, addr = server.accept()
-                executor.submit(handle_space, conn, addr, lot)
+            try:
+                while True:
+                    conn, addr = server.accept()
+                    executor.submit(handle_space, conn, addr, lot)
+            except KeyboardInterrupt:
+                logging.info("[!] Servidor interrompido pelo utilizador.")
+            finally:
+                logging.info("[SERVIDOR] A encerrar socket principal...")
+                server.close()
+                logging.info("[SERVIDOR] Terminou com sucesso.")
+
 
 if __name__ == "__main__":
     main()
