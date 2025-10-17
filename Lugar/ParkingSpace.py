@@ -85,8 +85,9 @@ class ParkingSpace:
                     try:
                         self.conn.sendall(b"BYE\n")
                         self.conn.shutdown(socket.SHUT_RDWR)
-                    except Exception as e:
-                        logging.warning(f"[{self.id}] Erro ao encerrar ligação: {e}")
+                    except OSError:
+                        # O socket já foi fechado pelo servidor
+                        pass
                     break
 
                 time.sleep(INTERVAL)

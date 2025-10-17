@@ -7,18 +7,21 @@ def main():
 
     NUM_SPACES = 25  # número de lugares simulados
     sensors = [ParkingSpace() for _ in range(NUM_SPACES)]
+    threads = []
 
+    # Criação e arranque das threads
     for sensor in sensors:
-        t = threading.Thread(target=sensor.run, daemon=True)
+        t = threading.Thread(target=sensor.run)
         t.start()
+        threads.append(t)
 
-    logging.info(f"{NUM_SPACES} sensores iniciados.")
+    logging.info(f"{NUM_SPACES} sensores iniciados. A simulação decorre por 60 segundos...")
 
-    try:
-        while True:
-            pass
-    except KeyboardInterrupt:
-        logging.info("Simulação terminada.")
+    # Esperar que todas as threads terminem
+    for t in threads:
+        t.join()
+
+    logging.info("Todos os sensores terminaram. Cliente encerrado com sucesso.")
 
 if __name__ == "__main__":
     main()
