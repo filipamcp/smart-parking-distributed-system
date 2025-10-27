@@ -26,7 +26,7 @@ class ParkingSpace:
     def __init__(self):
         self.id = None
         self.state = "FREE"
-        self.conn = None
+        self.conn = None # socket TCP ainda não ligado
 
     def connect(self):
         """Liga-se ao servidor do Parque e pede um ID único."""

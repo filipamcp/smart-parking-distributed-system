@@ -1,14 +1,14 @@
 # parking_state.py
 
-import threading
+import threading # para criar locks
 
 class ParkingState:
     """Contém o estado global dos lugares de estacionamento."""
-    def __init__(self):
+    def __init__(self): # init é o método construtor
         self.next_id = 1
-        self.spots = {}
-        self.id_lock = threading.Lock()
-        self.spots_lock = threading.Lock()
+        self.spots = {} # valor de estado: 1- "FREE" 2- "OCCUPIED"
+        self.id_lock = threading.Lock() # protege o next_id para 2 threads não incrementarem ao mesmo tempo
+        self.spots_lock = threading.Lock() # protege o spots "" "" "" ""
 
     def atribuicao_id(self):
         """Gera um novo ID único para um lugar de estacionamento."""
