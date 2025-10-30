@@ -30,11 +30,11 @@ class ParkingSpace:
 
     def connect(self):
         """Liga-se ao servidor do Parque e pede um ID único."""
-        self.conn = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self.conn = socket.socket(socket.AF_INET, socket.SOCK_STREAM) #cria socket TCP
         self.conn.connect((HOST, PORT))
         logging.info("Ligação estabelecida com o Parque.")
-        self.conn.sendall(b"REQ_ID\n")
-        reply = self.conn.recv(BUFFER).decode().strip()
+        self.conn.sendall(b"REQ_ID\n") #pede ID ao servidor
+        reply = self.conn.recv(BUFFER).decode().strip() #ACK_ID
         if reply.startswith("ACK_ID"):
             _, sid = reply.split()
             self.id = int(sid)
@@ -59,8 +59,8 @@ class ParkingSpace:
         """Envia o estado atual ao Parque."""
         msg = f"STATUS {self.id} {self.state}\n"
         try:
-            self.conn.sendall(msg.encode())
-            reply = self.conn.recv(BUFFER).decode().strip()
+            self.conn.sendall(msg.encode()) #envia ao servidor
+            reply = self.conn.recv(BUFFER).decode().strip() #recebe resposta
             logging.info(f"[{self.id}] Estado: {self.state} → {reply}")
         except (BrokenPipeError, ConnectionResetError):
             logging.warning(f"[{self.id}] Ligação encerrada pelo servidor.")
