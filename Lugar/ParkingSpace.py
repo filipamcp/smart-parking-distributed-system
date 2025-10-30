@@ -58,7 +58,7 @@ class ParkingSpace:
     def send_status(self):
         """Envia o estado atual ao Parque."""
         msg = f"STATUS {self.id} {self.state}\n"
-        try:
+        try: #erros de rede
             self.conn.sendall(msg.encode()) #envia ao servidor
             reply = self.conn.recv(BUFFER).decode().strip() #recebe resposta
             logging.info(f"[{self.id}] Estado: {self.state} → {reply}")
@@ -70,9 +70,9 @@ class ParkingSpace:
     def run(self):
         """Simula o funcionamento contínuo do sensor."""
         if not self.conn:
-            self.connect()
+            self.connect() #liga ao servidor se ainda não estiver ligado
         try:
-            start = time.time()
+            start = time.time() #início da simulação
             while True:
                 changed = self.decide_state_change()
                 if changed:

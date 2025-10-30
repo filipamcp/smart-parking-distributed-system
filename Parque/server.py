@@ -13,17 +13,17 @@ def process_message(msg, lot: ParkingLot):
         sid = lot.state.atribuicao_id()
         return f"ACK_ID {sid}"
 
-    elif msg.startswith("STATUS"):
+    elif msg.startswith("STATUS"): #STATUS <id> <FREE||OCCUPIED>
         parts = msg.split()
         if len(parts) != 3:
             return "ERROR BAD_FORMAT"
         _, sid_str, st = parts
         try:
-            sid = int(sid_str)
+            sid = int(sid_str) # id textual -> int
         except ValueError:
             return "ERROR BAD_ID"
 
-        st = st.upper()
+        st = st.upper() #IgnoreCase
         if st not in ("FREE", "OCCUPIED"):
             return "ERROR BAD_STATE"
 
@@ -48,7 +48,7 @@ def handle_space(conn, addr, lot: ParkingLot):
                 if not data:
                     logging.info(f"[{addr}] Cliente fechou ligação.")
                     break
-                buffer += data.decode()
+                buffer += data.decode() #decode para str
                 while '\n' in buffer:
                     msg, buffer = buffer.split('\n', 1)
                     if not msg.strip():
@@ -61,7 +61,7 @@ def handle_space(conn, addr, lot: ParkingLot):
                         return
 
                     reply = process_message(msg, lot)
-                    conn.sendall((reply + "\n").encode())
+                    conn.sendall((reply + "\n").encode()) #envia resposta para o cliente
     except Exception as e:
         logging.error(f"Erro com {addr}: {e}")
     finally:
@@ -87,9 +87,9 @@ def main():
 
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server:
         server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        server.bind((HOST, PORT))
-        server.listen()
-        logging.info(f"A escutar em {HOST}:{PORT}")
+        server.bind((HOST, PORT)) #liga o socket ao endereço e à porta
+        server.listen() #socket aguarda ligações
+        logging.info(f"A escutar em {HOST}:{PORT}") #log para confirmar endereço/porta
 
         with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
             try:
