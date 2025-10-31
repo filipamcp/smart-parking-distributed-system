@@ -43,7 +43,7 @@ Para que tudo funcione corretamente, o servidor e o cliente devem ser executados
 2.  Abre um terminal na raiz do projeto (`Projeto-FSD/`).
 3.  Executa o comando:
 
-    python Parque/server.py
+python -m Parque.server
 
 4.  Deverás ver o log a indicar que os servidores TCP e REST estão a correr.
 5.  **(Importante)** Se estiveres em rede (VPN), vê qual é o teu IP da VPN (ex: com `ipconfig` ou `ifconfig`). Anota-o. Vais precisar de o dar aos teus clientes.
@@ -57,7 +57,8 @@ O `client.py` simula múltiplos sensores (`Lugar`) que se ligam ao servidor.
 2.  Abre um **novo terminal** na raiz do projeto.
 3.  Executa:
 
-    python client.py
+    python -m Lugar.client
+
 
 **Modo Rede (Servidor e Clientes em PCs diferentes):**
 1.  Obtém o IP da VPN da máquina que está a correr o servidor.
@@ -65,7 +66,7 @@ O `client.py` simula múltiplos sensores (`Lugar`) que se ligam ao servidor.
 3.  Abre um terminal na raiz do projeto.
 4.  Executa:
     
-    python client.py
+    python -m Lugar.client
     
 5.  (Opcional) Pode-se fazer isto em várias máquinas cliente em simultâneo.
 
