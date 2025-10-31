@@ -1,11 +1,12 @@
 import socket
 import logging
 from concurrent.futures import ThreadPoolExecutor
-from config import HOST, PORT, BUFFER, MAX_WORKERS
+from threading import Thread
+from config import HOST, PORT, BUFFER, MAX_WORKERS, API_PORT
 from Parque.ParkingLot import ParkingLot
+from api_rest import create_api
 
 
-# =====================================
 def process_message(msg, lot: ParkingLot):
     msg = msg.strip()
 
@@ -13,17 +14,17 @@ def process_message(msg, lot: ParkingLot):
         sid = lot.state.atribuicao_id()
         return f"ACK_ID {sid}"
 
-    elif msg.startswith("STATUS"): #STATUS <id> <FREE||OCCUPIED>
+    elif msg.startswith("STATUS"):  # STATUS <id> <FREE||OCCUPIED>
         parts = msg.split()
         if len(parts) != 3:
             return "ERROR BAD_FORMAT"
         _, sid_str, st = parts
         try:
-            sid = int(sid_str) # id textual -> int
+            sid = int(sid_str)  # id textual -> int
         except ValueError:
             return "ERROR BAD_ID"
 
-        st = st.upper() #IgnoreCase
+        st = st.upper()  # IgnoreCase
         if st not in ("FREE", "OCCUPIED"):
             return "ERROR BAD_STATE"
 
@@ -37,7 +38,6 @@ def process_message(msg, lot: ParkingLot):
         return "ERROR UNKNOWN_CMD"
 
 
-# =====================================
 def handle_space(conn, addr, lot: ParkingLot):
     logging.info(f"[+] Ligação estabelecida com {addr}")
     buffer = ""
@@ -48,9 +48,9 @@ def handle_space(conn, addr, lot: ParkingLot):
                 if not data:
                     logging.info(f"[{addr}] Cliente fechou ligação.")
                     break
-                buffer += data.decode() #decode para str
-                while '\n' in buffer:
-                    msg, buffer = buffer.split('\n', 1)
+                buffer += data.decode()  # decode para str
+                while "\n" in buffer:
+                    msg, buffer = buffer.split("\n", 1)
                     if not msg.strip():
                         continue
 
@@ -61,7 +61,9 @@ def handle_space(conn, addr, lot: ParkingLot):
                         return
 
                     reply = process_message(msg, lot)
-                    conn.sendall((reply + "\n").encode()) #envia resposta para o cliente
+                    conn.sendall(
+                        (reply + "\n").encode()
+                    )  # envia resposta para o cliente
     except Exception as e:
         logging.error(f"Erro com {addr}: {e}")
     finally:
@@ -69,27 +71,46 @@ def handle_space(conn, addr, lot: ParkingLot):
         logging.info(f"[-] Ligação terminada com {addr}")
 
 
-# =====================================
 def main():
     logging.basicConfig(level=logging.INFO, format="[%(levelname)s] %(message)s")
 
+    # 1. Criar o objeto ParkingLot
     lot = ParkingLot(
         name="Parque do Campus de Azurem",
         latitude=41.45043889,
         longitude=-8.29391111,
         base_rate=2.00,
         hourly_rate=1.00,
-        max_rate=24.00
+        max_rate=24.00,
     )
 
     logging.info("Servidor de Estacionamento a iniciar...")
     logging.info(lot.info())
 
+    # 2. INICIAR A API REST
+    # Criamos a app Flask e passamos-lhe o 'lot'
+    # NOTA: A API vai correr num 'host' e 'port' diferente do TCP
+    app_flask = create_api(lot)
+
+    api_thread = Thread(
+        target=app_flask.run,
+        kwargs={"host": HOST, "port": API_PORT},  # Usa HOST e API_PORT do config
+        daemon=True,
+    )
+    api_thread.start()
+    logging.info(f"API REST a correr em http://{HOST}:{API_PORT}")  # Log atualizado
+
+    # 3. INICIAR O SERVIDOR TCP
+    logging.info("Servidor TCP (para sensores) a iniciar...")
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server:
         server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        server.bind((HOST, PORT)) #liga o socket ao endereço e à porta
-        server.listen() #socket aguarda ligações
-        logging.info(f"A escutar em {HOST}:{PORT}") #log para confirmar endereço/porta
+        server.bind(
+            (HOST, PORT)
+        )  # Usa HOST e PORT do config.py, liga o socket ao endereço e à porta
+        server.listen()  # socket aguarda ligações
+        logging.info(
+            f"A escutar (TCP) em {HOST}:{PORT}"
+        )  # log para confirmar endereço/porta
 
         with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
             try:
