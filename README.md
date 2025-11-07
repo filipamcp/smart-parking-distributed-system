@@ -71,16 +71,16 @@ O `client.py` simula múltiplos sensores (`Lugar`) que se ligam ao servidor.
     
     `python -m Lugar.client`
     
-5.  (Opcional) Pode-se fazer isto em várias máquinas cliente em simultâneo.
+5.  Temos de fazer isto com várias máquinas cliente em simultâneo.
 
 ---
 
 ## Como Testar a API REST
 
-Após o servidor arrancar, podes testar os *endpoints* da API (que corre na `API_PORT`, ex: 5000) usando o Postman ou o teu browser.
+Após o servidor arrancar, podes testar os *endpoints* da API (que corre na `API_PORT`, ex: 8000) usando o Postman ou o teu browser.
 
-**URL Base (Exemplo Local):** `http://localhost:5000`
-**URL Base (Exemplo Rede/VPN):** `http://10.8.0.250:5000` (substituir pelo IP do teu servidor)
+**URL Base (Exemplo Local):** `http://localhost:8000`
+**URL Base (Exemplo Rede/VPN):** `http://10.8.0.250:8000` (substituir pelo IP do teu servidor)
 
 ### Endpoints Disponíveis
 
@@ -90,46 +90,46 @@ Aqui está a lista completa de todos os *endpoints* que a API suporta:
 
 * **`GET /info`**
     * **Descrição:** Devolve a informação principal do parque (nome, lotação total, livres, tarifas base, localização).
-    * **Exemplo:** `http://localhost:5000/info`
+    * **Exemplo:** `http://localhost:8000/info`
 
 * **`GET /cost?tempo=X`**
     * **Descrição:** Calcula o custo de uma estadia. Requer um parâmetro `tempo` em minutos. (Anteriormente `/custo`).
-    * **Exemplo:** `http://localhost:5000/cost?tempo=90`
-    * **Exemplo Erro 400:** `http://localhost:5000/cost` (devolve erro se faltar o `?tempo=`)
+    * **Exemplo:** `http://localhost:8000/cost?tempo=90`
+    * **Exemplo Erro 400:** `http://localhost:8000/cost` (devolve erro se faltar o `?tempo=`)
 
 #### Endpoints Adicionais (Enriquecimento Fase 3)
 
 * **`GET /tariffs`**
     * **Descrição:** Devolve um JSON com todos os detalhes de tarifas, descontos (Via Verde) e métodos de pagamento.
-    * **Exemplo:** `http://localhost:5000/tariffs`
+    * **Exemplo:** `http://localhost:8000/tariffs`
 
 * **`GET /map`**
     * **Descrição:** Devolve a estrutura detalhada do parque, incluindo resumo por pisos, vagas especiais (acessibilidade, elétricos) e a lista completa de todas as vagas.
-    * **Exemplo:** `http://localhost:5000/map`
+    * **Exemplo:** `http://localhost:8000/map`
 
 * **`GET /details`**
     * **Descrição:** Devolve informações de segurança, regras (tempo máximo, veículos) e contactos de apoio.
-    * **Exemplo:** `http://localhost:5000/details`
+    * **Exemplo:** `http://localhost:8000/details`
 
 #### Endpoints de Estatística
 
 * **`GET /stats/occupancy`**
     * **Descrição:** Devolve um resumo estatístico da ocupação atual, incluindo a percentagem.
-    * **Exemplo:** `http://localhost:5000/stats/occupancy`
+    * **Exemplo:** `http://localhost:8000/stats/occupancy`
 
 * **`GET /spots/available`**
     * **Descrição:** Devolve uma lista "leve" apenas com os IDs das vagas que estão "FREE" no momento.
-    * **Exemplo:** `http://localhost:5000/spots/available`
+    * **Exemplo:** `http://localhost:8000/spots/available`
 
 * **`GET /stats/prediction`**
     * **Descrição:** Devolve uma previsão da tendência do parque (a encher/a esvaziar) com base na hora do dia do servidor.
-    * **Exemplo:** `http://localhost:5000/stats/prediction`
+    * **Exemplo:** `http://localhost:8000/stats/prediction`
 
 #### Endpoint de Sistema
 
 * **`GET /health`**
     * **Descrição:** Endpoint simples para verificar se a API está "viva" e a responder.
-    * **Exemplo:** `http://localhost:5000/health`
+    * **Exemplo:** `http://localhost:8000/health`
 
 ## Como Confirmar Registo no Gestor
 
