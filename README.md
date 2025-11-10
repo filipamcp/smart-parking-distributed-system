@@ -116,4 +116,58 @@ Se estiveres noutra máquina na VPN, **substitui `localhost` pelo IP do servidor
 
 ## Como Confirmar Registo no Gestor
 
+O Parque de Estacionamento regista-se automaticamente no serviço central **Gestor de Parques** (fornecido pelos docentes) para ser descoberto por todos os Clientes Web.
+
+Esta funcionalidade é executada numa **thread daemon** separada no `server.py`, garantindo que o *heartbeat* não interfere com o servidor TCP.
+
+### Detalhes do Registo Automático
+
+* **Endereço do Gestor:** `192.168.233.151:6666` (acessível via VPN).
+* **Método/URL:** O parque envia um pedido `POST` para `/parque`.
+* **Periodicidade:** O registo **tem de ser renovado a cada 3 minutos** (180 segundos).
+
+O *payload* (corpo do pedido) inclui o IP da VPN do Servidor (ex: `10.8.0.254`) e a `API_PORT` (ex: 8000), para que outros clientes saibam como nos contactar.
+
+### Teste Manual de Registo (Postman)
+
+Podes validar o protocolo de registo enviando o `payload` manualmente com o **Postman** (o código retorna `200 (Sucesso)` se o formato estiver correto):
+
+1.  **Abre o Postman e envia o seguinte pedido:**
+    ```
+    POST [http://192.168.233.151:6666/parque](http://192.168.233.151:6666/parque)
+    ```
+
+2.  **Configura o Body como `raw -> JSON` e insere o payload do seu parque:**
+
+    ```json
+    {
+      "nome": "Parque do Campus de Azurem",
+      "ip": "10.8.0.254",
+      "porta": 8000
+    }
+    ```
+
+3.  **Resposta Esperada:** `200 OK` (Sucesso).
+
+### Teste de Confirmação (Postman)
+
+Confirma se o seu parque está ativo e visível no Gestor, utilizando o **Postman** para consultar a lista de parques:
+
+1.  **Certifica-te de que o teu servidor está a correr** (para enviar o *heartbeat*).
+2.  **Abre o Postman e envia o seguinte pedido `GET`:**
+
+    ```
+    GET [http://192.168.233.151:6666/parque](http://192.168.233.151:6666/parque)
+    ```
+
+* **Resposta (Exemplo de Sucesso):** O teu parque deve aparecer na lista de objetos JSON.
+    ```json
+    [
+      {
+        [{"ip": "192.168.233.151", "porta": 6667, "nome": "Parque A", "atualizado": "2025-11-10T17:36:20.976322"}, {"nome":"Parque dos Ratos", "ip": "10.8.0.238", "porta": 5000, "atualizado": "2025-11-10T17:34:00.481252"}, {"nome": "Parque do Campus de Azurem", "ip": "10.8.0.254", "porta": 8000, "atualizado": "2025-11-10T17:36:05.568762"}]  
+    ]
+    ```
+
+* **(Verificação Crítica):** Se o teu servidor for desligado, o teu parque deverá ser **removido** desta lista após 3 minutos.
+
 *(Esta secção será preenchida quando o Ponto 7 - Registo no Gestor - estiver implementado.)*
