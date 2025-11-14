@@ -2,6 +2,31 @@
 import math
 from flask import Flask, jsonify, request
 from Parque.ParkingLot import ParkingLot  # Precisamos disto para o type hinting
+from datetime import datetime  # Para o endpoint de previsão
+
+
+# Lógica copiada de ParkingSpace.py para o /stats/prediction
+def get_probabilities():
+    """Define PO e PL dinamicamente conforme a hora do dia."""
+    hour = datetime.now().hour
+
+    if 7 <= hour < 10:
+        tendencia = "A encher"
+        desc = "Hora de ponta da manhã."
+    elif 12 <= hour < 14:
+        tendencia = "Estável"
+        desc = "Hora de almoço."
+    elif 17 <= hour < 19:
+        tendencia = "A encher"
+        desc = "Fim de tarde."
+    elif 20 <= hour or hour < 6:
+        tendencia = "A esvaziar"
+        desc = "Período noturno."
+    else:
+        tendencia = "Estável"
+        desc = "Horário normal."
+
+    return hour, tendencia, desc
 
 
 def create_api(lot: ParkingLot):
@@ -36,16 +61,15 @@ def create_api(lot: ParkingLot):
         }
         return jsonify(info_data), 200
 
-    @app.route("/custo", methods=["GET"])
-    def get_custo():
+    @app.route("/cost", methods=["GET"])
+    def get_cost():
         """
-        Endpoint /custo
+        Endpoint /cost
         Calcula o custo de estadia, conforme.
         """
         lot = app.config["PARKING_LOT"]
         tempo_str = request.args.get("tempo")
 
-        # 1. Validar o parâmetro 'tempo'
         if not tempo_str:
             return (
                 jsonify({"erro": "Parâmetro 'tempo' (em minutos) é obrigatório."}),
@@ -66,16 +90,124 @@ def create_api(lot: ParkingLot):
                 400,
             )
 
-        # 2. Calcular o custo (esta é a nossa lógica de negócio)
-        # Fórmula: base + (horas * tarifa_hora), com teto máximo
         horas = tempo_min / 60.0
         custo = lot.base_rate + (horas * lot.hourly_rate)
-
-        # Aplicar a tarifa máxima [cite: 66, 70]
         custo_final = min(custo, lot.max_rate)
 
-        # 3. Devolver a resposta
         return jsonify({"valor": round(custo_final, 2)}), 200
+
+    @app.route("/tariffs", methods=["GET"])
+    def get_tariffs():
+        """
+        Endpoint /tariffs
+        Devolve todas as tarifas, métodos de pagamento e descontos.
+        """
+        lot = app.config["PARKING_LOT"]
+
+        tariffs_data = {
+            "tarifa_base": lot.base_rate,
+            "tarifa_hora": lot.hourly_rate,
+            "tarifa_max_diaria": lot.max_rate,
+            "tarifas_especiais": lot.tarifas_especiais,
+            "metodos_pagamento": lot.metodos_pagamento,
+            "descontos": lot.descontos,
+        }
+        return jsonify(tariffs_data), 200
+
+    @app.route("/map", methods=["GET"])
+    def get_map():
+        """
+        Endpoint /map
+        Devolve o estado detalhado por piso, vagas especiais e a lista total.
+        """
+        lot = app.config["PARKING_LOT"]
+
+        pisos, especiais, lista_spots = lot.state.get_detailed_map()
+
+        map_data = {
+            "resumo_pisos": pisos,
+            "resumo_vagas_especiais": especiais,
+            "mapa_completo_vagas": lista_spots,
+        }
+        return jsonify(map_data), 200
+
+    @app.route("/details", methods=["GET"])
+    def get_details():
+        """
+        Endpoint /details
+        Devolve regras, informações de segurança e apoio ao cliente.
+        """
+        lot = app.config["PARKING_LOT"]
+
+        details_data = {
+            "seguranca": lot.seguranca_info,
+            "regras": {
+                "tempo_max_estadia": lot.tempo_max_estadia,
+                "veiculos_permitidos": lot.veiculos_permitidos,
+            },
+            "apoio_cliente": {"telefone": lot.telefone_apoio},
+        }
+        return jsonify(details_data), 200
+
+    # Pacote de Endpoints de Estatística
+
+    @app.route("/stats/occupancy", methods=["GET"])
+    def get_stats_occupancy():
+        """
+        Endpoint /stats/occupancy
+        Devolve a taxa de ocupação atual em percentagem.
+        """
+        lot = app.config["PARKING_LOT"]
+        free, occupied = lot.state.get_summary()  # Reutiliza a função que já existe
+        total = free + occupied
+
+        # Evitar divisão por zero se o parque estiver vazio (total=0)
+        if total == 0:
+            percent_ocupacao = 0.0
+        else:
+            percent_ocupacao = round((occupied / total) * 100, 2)
+
+        stats_data = {
+            "lotação_total": total,
+            "ocupados": occupied,
+            "livres": free,
+            "percentagem_ocupacao": percent_ocupacao,
+        }
+        return jsonify(stats_data), 200
+
+    @app.route("/spots/available", methods=["GET"])
+    def get_spots_available():
+        """
+        Endpoint /spots/available
+        Devolve uma lista apenas com os IDs das vagas livres.
+        """
+        lot = app.config["PARKING_LOT"]
+        # Chama a nova função que criámos no ParkingState
+        lista_vagas = lot.state.get_available_spots_list()
+
+        available_data = {
+            "total_livres": len(lista_vagas),
+            "vagas_livres_ids": lista_vagas,
+        }
+        return jsonify(available_data), 200
+
+    @app.route("/stats/prediction", methods=["GET"])
+    def get_stats_prediction():
+        """
+        Endpoint /stats/prediction
+        Devolve a tendência de ocupação (encher/esvaziar) com base na hora.
+        """
+        # Chama a função de probabilidades que adicionámos no topo deste ficheiro
+        hora, tendencia, desc = get_probabilities()
+
+        prediction_data = {
+            "hora_atual_servidor": hora,
+            "tendencia": tendencia,
+            "descricao": desc,
+        }
+        return jsonify(prediction_data), 200
+
+    # Fim dos Endpoints de Estatística
 
     @app.route("/health", methods=["GET"])
     def get_health():
