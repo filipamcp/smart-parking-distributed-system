@@ -6,11 +6,11 @@ Para que tudo funcione corretamente, o servidor e o cliente devem ser executados
 ### Pré-requisitos
 
 1.  **Instalar Dependências:**
-    O projeto usa a biblioteca `Flask` para a API REST.
+    O projeto usa as bibliotecas Flask (para a API) e requests (para o registo no Gestor).
     
     `pip install Flask`
+    `pip install requests`
     
-    (Podes adicionar `Flask` ao teu `requirements.txt` e usar `pip install -r requirements.txt`)
 
 2.  **Configurar o `config.py`:**
     Este ficheiro está no `.gitignore`. Cada membro do grupo deve criar o seu. O conteúdo depende se és o servidor ou o cliente.
@@ -20,12 +20,17 @@ Para que tudo funcione corretamente, o servidor e o cliente devem ser executados
     
     ```python
     # config.py (para a MÁQUINA SERVIDOR)
-    HOST = "0.0.0.0"      # IP para "ouvir"
-    PORT = 5002           # Porta para os Sensores (TCP)
-    API_PORT = 5000       # Porta para a API REST (HTTP)
-    
+    # config.py (para a MÁQUINA SERVIDOR)
+    HOST = "0.0.0.0"       # IP para "ouvir"
+    PORT = 5002            # Porta para os Sensores (TCP)
+    API_PORT = 8000          # Porta para a API REST (HTTP)
+
+    # Endereço do Gestor (fornecido pelos docentes)
+    MANAGER_HOST = "192.168.233.151"
+    MANAGER_PORT = 6666
+
     BUFFER = 1024
-    MAX_WORKERS = 25  # Número de threads ativas
+    MAX_WORKERS = 25
     INTERVAL = 5   
     ```
 
@@ -34,10 +39,18 @@ Para que tudo funcione corretamente, o servidor e o cliente devem ser executados
     
     ```python
     # config.py (para a MÁQUINA CLIENTE)
-    HOST = "10.8.0.250"  # <-- MUDAR: Pôr o IP da VPN do Servidor
-    PORT = 5002          # Porta para os Sensores (TCP)
-    API_PORT = 5000
-    # ... (BUFFER, MAX_WORKERS, etc.)
+    # config.py (para a MÁQUINA CLIENTE)
+    HOST = "10.8.0.254"   # <-- MUDAR: Pôr o IP da VPN do Servidor
+    PORT = 5002           # Porta para os Sensores (TCP)
+    API_PORT = 8000         # Porta da API (para testes)
+
+    # Endereço do Gestor (não usado pelo cliente, mas bom para testar)
+    MANAGER_HOST = "192.168.233.151"
+    MANAGER_PORT = 6666
+
+    BUFFER = 1024
+    MAX_WORKERS = 25
+    INTERVAL = 5
     ```
 
 ### 1. Arrancar o Servidor (Parque)
@@ -72,8 +85,6 @@ O `client.py` simula múltiplos sensores (`Lugar`) que se ligam ao servidor.
     `python -m Lugar.client`
     
 5.  Temos de fazer isto com várias máquinas cliente em simultâneo.
-
----
 
 ## Como Testar a API REST
 
@@ -181,10 +192,16 @@ Confirma se o seu parque está ativo e visível no Gestor, utilizando o **Postma
     ```json
     [
       {
-        [{"ip": "192.168.233.151", "porta": 6667, "nome": "Parque A", "atualizado": "2025-11-10T17:36:20.976322"}, {"nome":"Parque dos Ratos", "ip": "10.8.0.238", "porta": 5000, "atualizado": "2025-11-10T17:34:00.481252"}, {"nome": "Parque do Campus de Azurem", "ip": "10.8.0.254", "porta": 8000, "atualizado": "2025-11-10T17:36:05.568762"}]  
+        [{
+            "ip": "192.168.233.151", "porta": 6667, "nome": "Parque A", "atualizado": "2025-11-10T17:36:20.976322"
+            },
+         {
+            "nome":"Parque dos Ratos", "ip": "10.8.0.238", "porta": 5000, "atualizado": "2025-11-10T17:34:00.481252"
+            }, 
+         {
+            "nome": "Parque do Campus de Azurem", "ip": "10.8.0.254", "porta": 8000, "atualizado": "2025-11-10T17:36:05.568762"
+            }]  
     ]
     ```
 
 * **(Verificação Crítica):** Se o teu servidor for desligado, o teu parque deverá ser **removido** desta lista após 3 minutos.
-
-*(Esta secção será preenchida quando o Ponto 7 - Registo no Gestor - estiver implementado.)*
