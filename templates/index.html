@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <title>Gestor de Parques de Estacionamento</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<header class="header">
+    <div class="header__content">
+        <h1 class="header__title">Gestor de Parques de Estacionamento</h1>
+        <p class="header__subtitle">Selecione um parque para ver os detalhes</p>
+    </div>
+</header>
+
+<main class="layout">
+    <!-- LISTA DE PARQUES (ESQUERDA) -->
+    <section class="panel panel--left">
+        <h2 class="panel__title">Lista de parques</h2>
+        <ul class="parks-list" id="parks-list">
+            <!-- Preenchido dinamicamente por main.js -->
+        </ul>
+    </section>
+
+    <!-- DETALHES DO PARQUE SELECIONADO (DIREITA) -->
+    <section class="panel panel--right">
+        <div class="cards-grid">
+
+            <!-- CARD: DETALHES / ESTADO -->
+            <article class="card">
+                <h2 class="card__title">Detalhes do parque</h2>
+                <p class="card__subtitle" id="park-name">A carregar...</p>
+
+                <div class="details-grid">
+                    <div class="details-grid__item">
+                        <span class="details-grid__label">Lotação:</span>
+                        <span class="details-grid__value" id="lotacao">0</span>
+                    </div>
+                    <div class="details-grid__item">
+                        <span class="details-grid__label">Livres:</span>
+                        <span class="details-grid__value" id="livre">0</span>
+                    </div>
+                    <div class="details-grid__item">
+                        <span class="details-grid__label">Ocupados:</span>
+                        <span class="details-grid__value" id="ocupados">0</span>
+                    </div>
+                    <div class="details-grid__item">
+                        <span class="details-grid__label">Ocupação:</span>
+                        <span class="details-grid__value" id="percent">0%</span>
+                    </div>
+                    <div class="details-grid__item">
+                        <span class="details-grid__label">Tarifa base:</span>
+                        <span class="details-grid__value" id="tarifa-base">-</span>
+                    </div>
+                    <div class="details-grid__item">
+                        <span class="details-grid__label">Tarifa/hora:</span>
+                        <span class="details-grid__value" id="tarifa-hora">-</span>
+                    </div>
+                    <div class="details-grid__item">
+                        <span class="details-grid__label">Tarifa máxima:</span>
+                        <span class="details-grid__value" id="tarifa-max">-</span>
+                    </div>
+                </div>
+            </article>
+
+            <!-- CARD: SIMULADOR DE CUSTO -->
+            <article class="card">
+                <h2 class="card__title">Simulador de custo</h2>
+
+                <div class="form-row">
+                    <label for="tempo" class="form-row__label">Tempo (minutos):</label>
+                    <input type="number" id="tempo" class="form-row__input" min="0" value="90">
+                    <button id="btn-calc" class="btn">Atualizar</button>
+                </div>
+
+                <p class="card__result">
+                    <span class="card__result-label">Valor estimado:</span>
+                    <span class="card__result-value" id="valor">-</span> €
+                </p>
+            </article>
+
+        </div>
+    </section>
+</main>
+
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # api_rest.py
 import math
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, render_template
 from Parque.ParkingLot import ParkingLot  # Precisamos disto para o type hinting
 from datetime import datetime  # Para o endpoint de previsão
 
@@ -215,5 +215,12 @@ def create_api(lot: ParkingLot):
         (Extra) Endpoint de health-check para verificar se a API está viva.
         """
         return jsonify({"status": "ok"}), 200
+    
+    @app.route("/")
+    def home():
+        """
+        Página principal da interface web do parque.
+        """
+        return render_template("index.html")
 
     return app
