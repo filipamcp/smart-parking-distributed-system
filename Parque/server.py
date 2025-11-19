@@ -5,8 +5,8 @@ from threading import Thread
 from config import HOST, PORT, BUFFER, MAX_WORKERS, API_PORT
 from Parque.ParkingLot import ParkingLot
 from api_rest import create_api
-from gestor_registration import register_periodically   # registo automático no Gestor
-from threading import Thread                            # para correr o registo numa thread separada
+from gestor_registration import register_periodically  # registo automático no Gestor
+from threading import Thread  # para correr o registo numa thread separada
 
 
 def process_message(msg, lot: ParkingLot):
@@ -86,8 +86,8 @@ def main():
         max_rate=24.00,
     )
 
-    lot.location_ip = "10.8.0.254"  # VPN IP
-    lot.api_port = API_PORT  # REST API port
+    lot.location_ip = HOST  # Usa o IP definido no config.py
+    lot.api_port = API_PORT
 
     logging.info("Servidor de Estacionamento a iniciar...")
     logging.info(lot.info())

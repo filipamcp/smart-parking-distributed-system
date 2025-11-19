@@ -15,19 +15,18 @@
 </header>
 
 <main class="layout">
-    <!-- LISTA DE PARQUES (ESQUERDA) -->
     <section class="panel panel--left">
-        <h2 class="panel__title">Lista de parques</h2>
-        <ul class="parks-list" id="parks-list">
-            <!-- Preenchido dinamicamente por main.js -->
-        </ul>
+        <h2 class="panel__title">
+    Lista de parques
+    <button id="btn-refresh" class="btn btn--small">Atualizar Lista</button>
+</h2>
+<ul class="parks-list" id="parks-list">
+    </ul>
     </section>
 
-    <!-- DETALHES DO PARQUE SELECIONADO (DIREITA) -->
     <section class="panel panel--right">
         <div class="cards-grid">
 
-            <!-- CARD: DETALHES / ESTADO -->
             <article class="card">
                 <h2 class="card__title">Detalhes do parque</h2>
                 <p class="card__subtitle" id="park-name">A carregar...</p>
@@ -61,10 +60,58 @@
                         <span class="details-grid__label">Tarifa máxima:</span>
                         <span class="details-grid__value" id="tarifa-max">-</span>
                     </div>
+                    
+                    <div class="details-grid__item" style="border-top: 1px solid #e5e7eb; padding-top: 0.5rem; margin-top: 0.5rem;">
+                        <span class="details-grid__label">Tendência (Ocupação):</span>
+                        <span class="details-grid__value" id="tendencia-ocupacao">-</span>
+                    </div>
                 </div>
             </article>
 
-            <!-- CARD: SIMULADOR DE CUSTO -->
+            <article class="card">
+                <h2 class="card__title">Tarifas e Pagamento</h2>
+                <div class="details-grid">
+                    <div class="details-grid__item">
+                        <span class="details-grid__label">Tarifa Noite (21h-06h):</span>
+                        <span class="details-grid__value" id="tarifa-noite">-</span>
+                    </div>
+                    <div class="details-grid__item">
+                        <span class="details-grid__label">Tarifa Fim de Semana:</span>
+                        <span class="details-grid__value" id="tarifa-fim-semana">-</span>
+                    </div>
+                    <div class="details-grid__item">
+                        <span class="details-grid__label">Desconto (Via Verde):</span>
+                        <span class="details-grid__value" id="desconto-vv">-</span>
+                    </div>
+                    <div class="details-grid__item">
+                        <span class="details-grid__label">Métodos de Pagamento:</span>
+                        <span class="details-grid__value" id="metodos-pag">-</span>
+                    </div>
+                </div>
+            </article>
+
+            <article class="card">
+                <h2 class="card__title">Regras e Apoio</h2>
+                <div class="details-grid">
+                    <div class="details-grid__item">
+                        <span class="details-grid__label">Segurança/CCTV:</span>
+                        <span class="details-grid__value" id="seguranca-info">-</span>
+                    </div>
+                    <div class="details-grid__item">
+                        <span class="details-grid__label">Tempo Máximo de Estadia:</span>
+                        <span class="details-grid__value" id="tempo-max-estadia">-</span>
+                    </div>
+                    <div class="details-grid__item">
+                        <span class="details-grid__label">Veículos Permitidos:</span>
+                        <span class="details-grid__value" id="veiculos-permitidos">-</span>
+                    </div>
+                    <div class="details-grid__item">
+                        <span class="details-grid__label">Telefone de Apoio:</span>
+                        <span class="details-grid__value" id="telefone-apoio">-</span>
+                    </div>
+                </div>
+            </article>
+
             <article class="card">
                 <h2 class="card__title">Simulador de custo</h2>
 
