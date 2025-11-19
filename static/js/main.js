@@ -6,10 +6,11 @@
 
 // Endereço do Gestor de Parques
 const GESTOR_API_BASE = "http://192.168.233.151:8080"; 
-const MEU_PARQUE_NOME = "Parque do Campus de Azurem"; // Novo: Para identificação
+const MEU_PARQUE_NOME = "Parque do Campus de Azurem"; // Para identificação
 
 let currentPark = null; 
 let activeParks = [];  
+let leafletMap = null; // Variável global para a instância do mapa Leaflet
 
 // -------------------------
 // FUNÇÃO PRINCIPAL: BUSCAR PARQUES DO GESTOR
@@ -34,12 +35,12 @@ async function fetchParksFromManager() {
             id: `${park.ip}:${park.porta}`, 
             name: park.nome,
             apiBase: `http://${park.ip}:${park.porta}`, 
-            isMine: park.nome === MEU_PARQUE_NOME // NOVO: Marca o meu parque
+            isMine: park.nome === MEU_PARQUE_NOME // Marca o meu parque
         }));
         
-        // 3. NOVO: Ordenar a lista para o meu parque ficar em primeiro
+        // 3. Ordenar a lista para o meu parque ficar em primeiro
         mappedParks.sort((a, b) => {
-            if (a.isMine) return -1; // Move o meu parque para o topo
+            if (a.isMine) return -1; 
             if (b.isMine) return 1;
             return 0;
         });
@@ -58,6 +59,7 @@ async function fetchParksFromManager() {
 
     } catch (err) {
         console.error("Erro ao carregar lista de parques:", err);
+        // Sem Emojis
         listEl.innerHTML = `<li class="parks-list__item parks-list__item--error">Erro: Não foi possível obter a lista do Gestor.</li>`;
         activeParks = [];
     }
@@ -99,6 +101,7 @@ function renderParksList(parksList) {
         const nameSpan = createEl("span", "parks-list__name", park.name);
         const statusSpan = createEl("span", "parks-list__status parks-list__status--loading", "Pendente");
 
+
         li.appendChild(nameSpan);
         li.appendChild(statusSpan);
         list.appendChild(li);
@@ -110,9 +113,9 @@ function renderParksList(parksList) {
         }
 
         li.addEventListener("click", () => {
-            // NOVO: Lógica de bloqueio
+            // Lógica de bloqueio (Sem Emojis)
             if (!park.isMine) {
-                alert("Acesso Negado");
+                alert("Acesso Negado: Este parque é privado e não pode ser consultado.");
                 return; // Bloqueia a seleção de parques externos
             }
             selecionarParque(park.id); 
@@ -145,17 +148,16 @@ async function selecionarParque(parkId) {
 
     // 2. Carregar todos os dados no painel da direita (sequência de fetchs)
     
-    // NOVO: Usamos uma função unificada para carregar tudo e tratar erros
+    // Usamos uma função unificada para carregar tudo e tratar erros
     if (park.isMine) {
         await carregarTudoDoMeuParque(park);
     } else {
-        // Se, por acaso, um parque externo for selecionado (devido a bug na lógica de clique)
-        // apenas carregamos o status básico para evitar erros.
+        // Para parques externos, carregamos apenas o status básico para evitar erros.
         await carregarInfo(park);
     }
 }
 
-// NOVO: Função Central de Carregamento para o Meu Parque, com tratamento de erros UNIFICADO
+// Função Central de Carregamento para o Meu Parque, com tratamento de erros UNIFICADO
 async function carregarTudoDoMeuParque(park) {
     try {
         // 1. Carrega todos os dados sem try/catch individuais
@@ -163,19 +165,21 @@ async function carregarTudoDoMeuParque(park) {
         await carregarOcupacao(park, false); 
         await carregarTarifas(park, false); 
         await carregarDetalhes(park, false); 
+        await carregarLocalizacao(park, false); // NOVO: Carrega Lat/Lon e inicializa Leaflet
+        await carregarMapa(park, false); // NOVO: Carrega Resumo de Vagas
         await calcularCusto(); // Calcula custo (já tem tratamento 400 próprio)
         
     } catch (err) {
         console.error("ERRO CRÍTICO NO MEU PARQUE:", err);
-        // NOVO: Um único pop-up em caso de falha na comunicação com o meu parque
-        alert(`Erro de Comunicação: Não foi possível obter detalhes do Parque do Campus de Azurem.`);
+        // Sem Emojis
+        alert(`Erro de Comunicação: Não foi possível obter detalhes do Parque do Campus de Azurem. Verifique o servidor/VPN.`);
         
         // Limpar todos os campos visuais para indicar a falha
         limparCamposDeDetalhe(park);
     }
 }
 
-// NOVO: Função auxiliar para limpar a UI após erro
+// Função auxiliar para limpar a UI após erro
 function limparCamposDeDetalhe(park) {
     const defaultText = "Offline";
     $("park-name").textContent = park.name + " (Falha Crítica)";
@@ -193,13 +197,31 @@ function limparCamposDeDetalhe(park) {
     $("tarifa-max").textContent = defaultText;
     $("tarifa-noite").textContent = defaultText;
     $("tarifa-fim-semana").textContent = defaultText;
-    
+    $("desconto-vv").textContent = defaultText;
+    $("metodos-pag").textContent = defaultText;
+
     // Limpar detalhes
     $("seguranca-info").textContent = defaultText;
     $("tempo-max-estadia").textContent = defaultText;
     $("veiculos-permitidos").textContent = defaultText;
     $("telefone-apoio").textContent = defaultText;
+
+    // Limpar Localização
+    $("lat-value").textContent = defaultText;
+    $("lon-value").textContent = defaultText;
+
+    // Limpar mapa 
+    const mapContainer = $("mapa-vagas");
+    if (mapContainer) {
+        mapContainer.innerHTML = `<p style="color: red;">Offline. Falha de comunicação.</p>`;
+    }
     
+    // Limpar Mapa Leaflet
+    const mapRenderContainer = document.getElementById('mapa-localizacao-render');
+    if (mapRenderContainer) {
+        mapRenderContainer.innerHTML = '<p style="padding: 1rem; color: red;">Mapa offline.</p>';
+    }
+
     // Limpar custo
     $("valor").textContent = defaultText;
 }
@@ -346,7 +368,7 @@ async function carregarTarifas(park = currentPark, useTryCatch = false) {
     }
 }
 
-// MODIFICADO: Já não tem o seu próprio try/catch/alert
+// CORRIGIDO: Carregar /details agora usa os IDs individuais do novo formato de parágrafo
 async function carregarDetalhes(park = currentPark, useTryCatch = false) {
     if (!park) return;
     
@@ -355,6 +377,7 @@ async function carregarDetalhes(park = currentPark, useTryCatch = false) {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
 
+        // Atualiza os campos individuais
         $("seguranca-info").textContent = data.seguranca || "-";
         $("tempo-max-estadia").textContent = data.regras?.tempo_max_estadia || "-";
         $("veiculos-permitidos").textContent = data.regras?.veiculos_permitidos?.join(", ") || "-";
@@ -363,6 +386,56 @@ async function carregarDetalhes(park = currentPark, useTryCatch = false) {
 
     if (useTryCatch) {
         try { await runFetch(); } catch (err) { console.error("Erro externo /details:", err); limparCamposDeDetalhe(park); }
+    } else {
+        await runFetch(); // Erro será apanhado no carregarTudoDoMeuParque
+    }
+}
+
+// NOVO: Carregar /map (Resumo de Vagas por Piso)
+async function carregarMapa(park = currentPark, useTryCatch = false) {
+    if (!park) return;
+    
+    const runFetch = async () => {
+        const res = await fetch(`${park.apiBase}/map`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+
+        const mapContainer = $("mapa-vagas");
+        if (!mapContainer) return;
+        
+        let htmlContent = '<h3 class="card__subtitle" style="margin-top:0.25rem;">Resumo por Piso:</h3>';
+        
+        // 1. Resumo por Piso (ex: Piso -1: 5 vagas livres / 12 total)
+        for (const [piso, info] of Object.entries(data.resumo_pisos)) {
+            htmlContent += `<p style="font-size: 0.9rem; margin-bottom: 0.25rem;">
+                Piso ${piso}: <span style="font-weight: 700; color: #0f766e;">${info.livres}</span> livres / ${info.total} total
+            </p>`;
+        }
+        
+        // 2. Resumo de Vagas Especiais
+        htmlContent += '<h3 class="card__subtitle" style="margin-top: 1rem;">Vagas Especiais:</h3>';
+        
+        // Iteramos e construímos parágrafos para Vagas Especiais (Layout Unificado)
+        for (const [tipo, info] of Object.entries(data.resumo_vagas_especiais)) {
+            const tipoFormatado = tipo.charAt(0).toUpperCase() + tipo.slice(1).replace('_', ' ');
+
+            htmlContent += `<p style="font-size: 0.9rem; margin-bottom: 0.25rem;">
+                ${tipoFormatado}: <span style="font-weight: 700; color: #0f766e;">${info.livres}</span> livres / ${info.total} total
+            </p>`;
+        }
+        
+        mapContainer.innerHTML = htmlContent;
+
+    }
+
+    if (useTryCatch) {
+        try { 
+            await runFetch(); 
+        } catch (err) { 
+            console.error("Erro ao carregar /map:", err);
+            // Sem Emojis
+            $("mapa-vagas").innerHTML = '<p style="color: red;">Falha ao carregar o mapa detalhado.</p>';
+        }
     } else {
         await runFetch(); // Erro será apanhado no carregarTudoDoMeuParque
     }
@@ -389,6 +462,77 @@ async function carregarOcupacao(park = currentPark, useTryCatch = false) {
 
 
 // -------------------------
+// NOVO: Carregar Localização (Lat/Lon) - com inicialização Leaflet
+// -------------------------
+async function carregarLocalizacao(park = currentPark, useTryCatch = false) {
+    if (!park) return;
+    const mapElementId = 'mapa-localizacao-render';
+
+    const runFetch = async () => {
+        // Reutiliza o endpoint /info que contém Lat/Lon
+        let infoRes = await fetch(`${park.apiBase}/info`);
+        if (!infoRes.ok) throw new Error(`HTTP ${infoRes.status}`);
+        const info = await infoRes.json();
+
+        // Extrai Lat/Lon
+        const lat = info.latitude;
+        const lon = info.longitude;
+        const coords = [lat, lon];
+        
+        // Preenche os spans do esqueleto
+        $("lat-value").textContent = lat !== undefined ? lat.toFixed(6) : "N/D"; 
+        $("lon-value").textContent = lon !== undefined ? lon.toFixed(6) : "N/D";
+
+        // ----------------------------------------------------
+        // LÓGICA LEAFLET
+        // ----------------------------------------------------
+
+        // 1. Destruir mapa anterior se existir
+        if (leafletMap) {
+            leafletMap.remove();
+            leafletMap = null;
+        }
+        
+        // 2. Inicializar o mapa (CRIAMOS UM NOVO DIV TEMPORÁRIO PARA INICIALIZAÇÃO)
+        const mapContainer = document.getElementById('mapa-localizacao-render');
+        if (!mapContainer) return;
+
+        // Se houver coordenadas válidas
+        if (lat !== undefined && lon !== undefined) {
+             // 2.1 Criar uma div temporária para o Leaflet usar (necessário se o container é reutilizado)
+            mapContainer.innerHTML = ''; // Limpar o container de qualquer HTML anterior
+            
+            // 2.2 Inicializar o mapa (Cria o mapa no div com zoom e centro nas coordenadas)
+            leafletMap = L.map(mapContainer).setView(coords, 17); // Zoom 17 é bom para estacionamentos
+
+            // 2.3 Adiciona a camada de tiles (OpenStreetMap)
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+            }).addTo(leafletMap);
+
+            // 2.4 Adiciona um marcador na localização do parque
+            L.marker(coords)
+             .addTo(leafletMap)
+             .bindPopup(`<b>${park.name}</b>`)
+             .openPopup();
+        }
+    }
+
+    if (useTryCatch) {
+        try { await runFetch(); } catch (err) { 
+            console.error("Erro ao carregar Localização:", err); 
+            $("lat-value").textContent = "Erro";
+            $("lon-value").textContent = "Erro";
+            const mapContainer = document.getElementById('mapa-localizacao-render');
+            if(mapContainer) mapContainer.innerHTML = '<p style="padding: 1rem; color: red;">Não foi possível carregar o mapa. Verifique as coordenadas e a ligação.</p>';
+        }
+    } else {
+        await runFetch(); // Erro delegado
+    }
+}
+
+
+// -------------------------
 // SIMULADOR DE CUSTO (AJUSTADO)
 // -------------------------
 
@@ -404,7 +548,8 @@ async function calcularCusto() {
             if (res.status === 400) {
                 // Erro de Validação (400) - Mostra o pop-up, mas não falha o carregarTudo
                 const errorData = await res.json();
-                alert(`⚠️ Erro de Simulação (400): ${errorData.erro || 'Valor Inválido.'}`);
+                // Sem Emojis
+                alert(`Erro de Simulação (400): ${errorData.erro || 'Valor Inválido.'}`);
                 $("valor").textContent = "-";
                 return;
             }
@@ -442,9 +587,10 @@ document.addEventListener("DOMContentLoaded", () => {
         btnCalc.addEventListener("click", calcularCusto);
     }
     
-    const btnRefresh = $("btn-refresh");
-    if (btnRefresh) {
-        btnRefresh.addEventListener("click", refreshAll);
+    // Ligar o novo botão de refresh global
+    const btnRefreshGlobal = $("btn-refresh-global");
+    if (btnRefreshGlobal) {
+        btnRefreshGlobal.addEventListener("click", refreshAll);
     }
 
     // Configurar o refresh automático (a cada 30 segundos)
