@@ -44,8 +44,8 @@ def create_api(lot: ParkingLot):
         Endpoint /info
         Devolve o estado atual do parque, conforme.
         """
-        lot = app.config["PARKING_LOT"]
-        free, occupied = lot.state.get_summary()  # Thread-safe
+        lot = app.config["PARKING_LOT"] #recupera o objeto guardado na config
+        free, occupied = lot.state.get_summary()  # Thread-safe - devolve o nº de vagas livres e ocupadas
         total_spots = free + occupied
 
         # Montar a resposta como pedido no enunciado
