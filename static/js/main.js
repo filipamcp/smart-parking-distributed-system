@@ -453,41 +453,120 @@ async function carregarDetalhes(park = currentPark, useTryCatch = false) {
     }
 }
 
-// NOVO: Carregar /map (Resumo de Vagas por Piso)
+// =========================================
+// SUBSTITUA a função carregarMapa() no main.js
+// =========================================
+
 async function carregarMapa(park = currentPark, useTryCatch = false) {
     if (!park) return;
-    
+
     const runFetch = async () => {
         const res = await fetch(`${park.apiBase}/map`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
 
+        // Buscar também a taxa de ocupação
+        const resOcupacao = await fetch(`${park.apiBase}/stats/occupancy`);
+        let taxaOcupacao = 0;
+        let ocupados = 0;
+        let total = 0;
+
+        if (resOcupacao.ok) {
+            const dataOcupacao = await resOcupacao.json();
+            taxaOcupacao = dataOcupacao.percentagem_ocupacao ?? 0;
+            ocupados = dataOcupacao.ocupados ?? 0;
+            total = dataOcupacao.lotação_total ?? 0;
+        }
+
         const mapContainer = $("mapa-vagas");
         if (!mapContainer) return;
-        
-        let htmlContent = '<h3 class="card__subtitle" style="margin-top:0.25rem;">Resumo por Piso:</h3>';
-        
-        // 1. Resumo por Piso (ex: Piso -1: 5 vagas livres / 12 total)
-        for (const [piso, info] of Object.entries(data.resumo_pisos)) {
-            htmlContent += `<p style="font-size: 0.9rem; margin-bottom: 0.25rem;">
-                Piso ${piso}: <span style="font-weight: 700; color: #0f766e;">${info.livres}</span> livres / ${info.total} total
-            </p>`;
-        }
-        
-        // 2. Resumo de Vagas Especiais
-        htmlContent += '<h3 class="card__subtitle" style="margin-top: 1rem;">Vagas Especiais:</h3>';
-        
-        // Iteramos e construímos parágrafos para Vagas Especiais (Layout Unificado)
-        for (const [tipo, info] of Object.entries(data.resumo_vagas_especiais)) {
-            const tipoFormatado = tipo.charAt(0).toUpperCase() + tipo.slice(1).replace('_', ' ');
 
-            htmlContent += `<p style="font-size: 0.9rem; margin-bottom: 0.25rem;">
-                ${tipoFormatado}: <span style="font-weight: 700; color: #0f766e;">${info.livres}</span> livres / ${info.total} total
-            </p>`;
-        }
-        
+        // Determinar cor da barra
+        const corBarra = getCorBarra(taxaOcupacao);
+
+        // Construir HTML completo
+        let htmlContent = `
+            <div class="parking-map">
+                <div class="parking-map__wrapper">
+
+                    <!-- Lado Esquerdo: Abas + Grid -->
+                    <div class="parking-map__left">
+                        <div class="parking-map__tabs">
+                            ${Object.keys(data.resumo_pisos).map((piso, index) => `
+                                <button class="parking-map__tab ${index === 0 ? 'parking-map__tab--active' : ''}"
+                                        data-piso="${piso}">
+                                    Piso ${piso}
+                                </button>
+                            `).join('')}
+                        </div>
+
+                        <div class="parking-map__content">
+                            ${Object.keys(data.resumo_pisos).map((piso, index) =>
+                                criarGridDePiso(piso, data.mapa_completo_vagas, index === 0)
+                            ).join('')}
+                        </div>
+                    </div>
+
+                    <!-- Lado Direito: Barra de Ocupação -->
+                    <div class="parking-map__right">
+                        <span class="parking-map__bar-label">Ocupação</span>
+
+                        <div class="parking-map__bar-container">
+                            <div class="parking-map__bar-fill parking-map__bar-fill--${corBarra}"
+                                 style="height: ${taxaOcupacao}%">
+                            </div>
+                            <div class="parking-map__bar-percent">
+                                ${taxaOcupacao.toFixed(0)}%
+                            </div>
+                        </div>
+
+                        <div class="parking-map__bar-info">
+                            <span>${ocupados}/${total}</span>
+                            <span>ocupados</span>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Legenda -->
+                <div class="parking-map__legend">
+                    <div class="parking-map__legend-item">
+                        <div class="parking-map__legend-color parking-map__legend-color--livre"></div>
+                        <span>Livre</span>
+                    </div>
+                    <div class="parking-map__legend-item">
+                        <div class="parking-map__legend-color parking-map__legend-color--ocupado"></div>
+                        <span>Ocupado</span>
+                    </div>
+                    <div class="parking-map__legend-item">
+                        <i class="fa-solid fa-wheelchair"></i>
+                        <span>Acessibilidade</span>
+                    </div>
+                    <div class="parking-map__legend-item">
+                        <i class="fa-solid fa-leaf"></i>
+                        <span>V. Elétrico</span>
+                    </div>
+                </div>
+            </div>
+        `;
+
         mapContainer.innerHTML = htmlContent;
 
+        // Adicionar event listeners para as abas
+        const tabs = mapContainer.querySelectorAll('.parking-map__tab');
+        const contents = mapContainer.querySelectorAll('.parking-map__piso');
+
+        tabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                tabs.forEach(t => t.classList.remove('parking-map__tab--active'));
+                contents.forEach(c => c.classList.remove('parking-map__piso--active'));
+
+                tab.classList.add('parking-map__tab--active');
+                const piso = tab.dataset.piso;
+                const content = mapContainer.querySelector(`.parking-map__piso[data-piso="${piso}"]`);
+                if (content) content.classList.add('parking-map__piso--active');
+            });
+        });
     }
 
     if (useTryCatch) {
@@ -495,13 +574,54 @@ async function carregarMapa(park = currentPark, useTryCatch = false) {
             await runFetch();
         } catch (err) {
             console.error("Erro ao carregar /map:", err);
-            // Sem Emojis
             $("mapa-vagas").innerHTML = '<p style="color: red;">Falha ao carregar o mapa detalhado.</p>';
         }
     } else {
-        await runFetch(); // Erro será apanhado no carregarTudoDoMeuParque
+        await runFetch();
     }
 }
+
+// =========================================
+// FUNÇÕES AUXILIARES (adicione abaixo)
+// =========================================
+
+function criarGridDePiso(piso, todasVagas, isActive) {
+    const vagasDoPiso = todasVagas.filter(vaga => vaga.piso == piso);
+
+    return `
+        <div class="parking-map__piso ${isActive ? 'parking-map__piso--active' : ''}" data-piso="${piso}">
+            <div class="parking-map__grid">
+                ${vagasDoPiso.map(vaga => criarCelulaVaga(vaga)).join('')}
+            </div>
+        </div>
+    `;
+}
+
+function criarCelulaVaga(vaga) {
+    const isLivre = vaga.status === 'FREE';
+    const cor = isLivre ? 'livre' : 'ocupado';
+
+    let icone = '';
+    if (vaga.tipo === 'acessibilidade') {
+        icone = '<i class="fa-solid fa-wheelchair"></i>';
+    } else if (vaga.tipo === 'veiculo_eletrico') {
+        icone = '<i class="fa-solid fa-leaf"></i>';
+    }
+
+    return `
+        <div class="parking-map__spot parking-map__spot--${cor}" data-id="${vaga.id}">
+            ${icone}
+            <span class="parking-map__spot-id">ID ${vaga.id}</span>
+        </div>
+    `;
+}
+
+function getCorBarra(taxa) {
+    if (taxa < 50) return 'verde';
+    if (taxa < 80) return 'amarelo';
+    return 'vermelho';
+}
+
 
 // MODIFICADO: Já não tem o seu próprio try/catch/alert
 async function carregarOcupacao(park = currentPark, useTryCatch = false) {
