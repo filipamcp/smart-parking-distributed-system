@@ -92,7 +92,14 @@ def create_api(lot: ParkingLot):
             )
 
         horas = tempo_min / 60.0
-        custo = lot.base_rate + (horas * lot.hourly_rate)
+
+        # Primeira hora = tarifa base, horas adicionais = hourly_rate
+        if horas <= 1:
+            custo = lot.base_rate
+        else:
+            custo = lot.base_rate + ((horas - 1) * lot.hourly_rate)
+
+        # Aplicar tarifa máxima
         custo_final = min(custo, lot.max_rate)
 
         return jsonify({"valor": round(custo_final, 2)}), 200
