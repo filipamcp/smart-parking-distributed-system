@@ -3,6 +3,7 @@ import math
 from flask import Flask, jsonify, request, render_template
 from Parque.ParkingLot import ParkingLot  # Precisamos disto para o type hinting
 from datetime import datetime  # Para o endpoint de previsão
+from flask_cors import CORS
 
 
 # Lógica copiada de ParkingSpace.py para o /stats/prediction
