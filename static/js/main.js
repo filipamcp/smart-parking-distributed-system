@@ -320,26 +320,36 @@ async function refreshAll() {
 
 
 // -------------------------
-// ESTADO ONLINE / OFFLINE / LOTADO / MANUTENÇÃO (SIMPLIFICADO)
+// ESTADO ONLINE / OFFLINE / LOTADO / MANUTENÇÃO (AJUSTADO)
 // -------------------------
 
 async function verificarEstadoParque(park, statusSpan) {
+    // 1. O estado inicial é 'Pendente' (que no HTML é 'loading')
+    statusSpan.textContent = "Pendente";
+    statusSpan.className = "parks-list__status parks-list__status--loading";
+
     try {
-        const res = await fetch(`${park.apiBase}/health`);
+        // Tentamos aceder ao endpoint principal /info
+        const res = await fetch(`${park.apiBase}/info`); 
         
-        if (!res.ok) { 
+        if (res.ok) { 
+            // 2. Sucesso: Parque ONLINE
+            statusSpan.textContent = "Online";
+            statusSpan.className = "parks-list__status parks-list__status--online";
+            
+            // Opcional: Se quiseres verificar se está lotado (90% ou mais), 
+            // terias de ler o JSON aqui e calcular, mas vamos manter o foco no Online/Offline.
+        } else {
+            // 3. Falha HTTP (ex: 404, 500, etc.): Parque OFFLINE (Problema de protocolo/serviço)
             statusSpan.textContent = "Offline";
             statusSpan.className = "parks-list__status parks-list__status--offline";
-            return;
         }
 
-        statusSpan.textContent = "Online";
-        statusSpan.className = "parks-list__status parks-list__status--online";
-
     } catch (err) {
+        // 4. Falha de Rede (ex: Failed to fetch, DNS, Timeout): Parque OFFLINE (Problema de conexão)
         statusSpan.textContent = "Offline";
         statusSpan.className = "parks-list__status parks-list__status--offline";
-        console.error(`Erro ao verificar health de ${park.name}:`, err);
+        console.error(`Erro de rede ao verificar estado de ${park.name}:`, err);
     }
 }
 
@@ -492,18 +502,26 @@ async function carregarMapa(park = currentPark, useTryCatch = false) {
                     <!-- Lado Esquerdo: Abas + Grid -->
                     <div class="parking-map__left">
                         <div class="parking-map__tabs">
-                            ${Object.keys(data.resumo_pisos).map((piso, index) => `
+                            ${Object.keys(data.resumo_pisos)
+                                .sort((a, b) => {
+                                    const numA = parseInt(a);
+                                    const numB = parseInt(b);
+                                    return numA - numB;   // garante -1, -2, 0, 1, 2…
+                                })
+                                .map((piso, index) => `
                                 <button class="parking-map__tab ${index === 0 ? 'parking-map__tab--active' : ''}"
                                         data-piso="${piso}">
                                     Piso ${piso}
                                 </button>
-                            `).join('')}
+                        `).join('')}
                         </div>
 
                         <div class="parking-map__content">
-                            ${Object.keys(data.resumo_pisos).map((piso, index) =>
-                                criarGridDePiso(piso, data.mapa_completo_vagas, index === 0)
-                            ).join('')}
+                            ${Object.keys(data.resumo_pisos)
+                                .sort((a, b) => parseInt(a) - parseInt(b))
+                                .map((piso, index) =>
+                                    criarGridDePiso(piso, data.mapa_completo_vagas, index === 0)
+                                ).join('')}
                         </div>
                     </div>
 

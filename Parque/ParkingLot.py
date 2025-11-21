@@ -18,15 +18,20 @@ class ParkingLot:
         # (Isto é para o /map funcionar)
         self.state = ParkingState(
             pisos_config={
-                -1: 12,
-                -2: 13,
-            },  # Piso -1: 12 vagas, Piso -2: 13 vagas (Total 25)
+                -1: 15,
+                -2: 15,
+            },  # Mantemos 15 vagas por piso (Total 30)
             vagas_especiais_config={
                 1: "acessibilidade",
                 2: "acessibilidade",
                 3: "veiculo_eletrico",
                 4: "veiculo_eletrico",
-            },  # Vaga 1 e 2 são acessibilidade, 3 e 4 são para elétricos
+                # NOVAS: Piso -2 (vagas 16 a 30)
+                16: "acessibilidade",
+                17: "acessibilidade",
+                18: "veiculo_eletrico",
+                19: "veiculo_eletrico",
+            },  # 2 Acessibilidade + 2 Elétricos por piso
         )
 
         # Informações para o GET /details

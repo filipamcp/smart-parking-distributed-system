@@ -112,7 +112,7 @@ def main():
         daemon=True,
     )
     heartbeat_thread.start()
-    logging.info("[Gestor] Heartbeat thread started (every 3 minutes).")
+    logging.info("[Gestor] Thread de Heartbeat iniciada (a cada 3 minutos).")
 
     # 4. INICIAR O SERVIDOR TCP
     logging.info("Servidor TCP (para sensores) a iniciar...")

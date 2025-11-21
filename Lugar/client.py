@@ -6,9 +6,9 @@ from Lugar.ParkingSpace import ParkingSpace
 def main():
     logging.basicConfig(level=logging.INFO, format="[%(levelname)s] %(message)s")
 
-    NUM_SPACES = 25  # número de lugares simulados
+    NUM_SPACES = 30  # número de lugares simulados
     sensors = [ParkingSpace() for _ in range(NUM_SPACES)]  # cria uma lista com
-    threads = []  # 25 lugares (executa ParkingSpace() 25 vezes)
+    threads = []  # 30 lugares (executa ParkingSpace() 30 vezes)
 
     # Criação e arranque das threads
     for sensor in sensors:

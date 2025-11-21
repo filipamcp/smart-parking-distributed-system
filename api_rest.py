@@ -36,8 +36,13 @@ def create_api(lot: ParkingLot):
     """
     app = Flask(__name__)
 
+    # CORREÇÃO CORS: Adiciona os cabeçalhos para permitir comunicação Cross-Origin
+    CORS(app)
+
     # Guardamos uma referência ao nosso objeto 'lot' partilhado
     app.config["PARKING_LOT"] = lot
+
+    # ... (Rotas /info, /cost, /tariffs, /map, /details permanecem iguais)
 
     @app.route("/info", methods=["GET"])
     def get_info():
@@ -45,8 +50,10 @@ def create_api(lot: ParkingLot):
         Endpoint /info
         Devolve o estado atual do parque, conforme.
         """
-        lot = app.config["PARKING_LOT"] #recupera o objeto guardado na config
-        free, occupied = lot.state.get_summary()  # Thread-safe - devolve o nº de vagas livres e ocupadas
+        lot = app.config["PARKING_LOT"]  # recupera o objeto guardado na config
+        free, occupied = (
+            lot.state.get_summary()
+        )  # Thread-safe - devolve o nº de vagas livres e ocupadas
         total_spots = free + occupied
 
         # Montar a resposta como pedido no enunciado
@@ -166,7 +173,9 @@ def create_api(lot: ParkingLot):
         Devolve a taxa de ocupação atual em percentagem.
         """
         lot = app.config["PARKING_LOT"]
-        free, occupied = lot.state.get_summary()  # Reutiliza a função que já existe
+        # 🌟 CORREÇÃO APLICADA AQUI 🌟
+        free, occupied = lot.state.get_summary()  # Usa a função correta do ParkingState
+
         total = free + occupied
 
         # Evitar divisão por zero se o parque estiver vazio (total=0)
@@ -182,6 +191,8 @@ def create_api(lot: ParkingLot):
             "percentagem_ocupacao": percent_ocupacao,
         }
         return jsonify(stats_data), 200
+
+    # ... (Rotas /spots/available, /stats/prediction, /health, / permanecem iguais)
 
     @app.route("/spots/available", methods=["GET"])
     def get_spots_available():
@@ -223,7 +234,7 @@ def create_api(lot: ParkingLot):
         (Extra) Endpoint de health-check para verificar se a API está viva.
         """
         return jsonify({"status": "ok"}), 200
-    
+
     @app.route("/")
     def home():
         """

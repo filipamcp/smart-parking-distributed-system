@@ -350,6 +350,7 @@ body {
     display: grid;
     grid-template-columns: repeat(5, 1fr);
     gap: 0.5rem;
+    padding: 0.25rem;               /* dá margem interna ao grid */
 }
 
 /* ========================================
@@ -363,12 +364,12 @@ body {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    font-size: 0.8rem;
+    font-size: 0.78rem;             /* ligeiramente mais pequeno */
     font-weight: 600;
     position: relative;
     transition: transform 0.15s, box-shadow 0.15s;
     cursor: pointer;
-    padding: 0.25rem;
+    padding: 0.2rem;                /* reduz um pouco */
 }
 
 .parking-map__spot:hover {
@@ -444,15 +445,15 @@ body {
 
 /* Cores da Barra */
 .parking-map__bar-fill--verde {
-    background: linear-gradient(to top, #059669, #34d399);
+    background: linear-gradient(to top, #166534, #6ee7b7);
 }
 
 .parking-map__bar-fill--amarelo {
-    background: linear-gradient(to top, #d97706, #fbbf24);
+    background: linear-gradient(to top, #92400e, #fcd34d);
 }
 
 .parking-map__bar-fill--vermelho {
-    background: linear-gradient(to top, #dc2626, #f87171);
+    background: linear-gradient(to top, #b91c1c, #fca5a5);
 }
 
 /* Percentagem Centrada */
@@ -464,8 +465,8 @@ body {
     justify-content: center;
     font-size: 0.85rem;
     font-weight: 700;
-    color: #1f2937;
-    background: rgba(255, 255, 255, 0.7);
+    color: #111827;
+    background: rgba(255, 255, 255, 0.85);
     border-radius: 0.25rem;
     margin: auto;
     width: fit-content;
@@ -573,4 +574,15 @@ body {
     .parking-map__grid {
         grid-template-columns: repeat(4, 1fr);
     }
+}
+
+/* Regra para o Card do Mapa: Força os filhos a organizarem-se em coluna e preencherem o espaço */
+.card--mapa {
+    display: flex; /* Ativa o Flexbox */
+    flex-direction: column; /* Organiza os elementos verticalmente */
+}
+
+/* Regra para o Container do Mapa: Permite que cresça e ocupe o espaço restante */
+#mapa-localizacao-render {
+    flex-grow: 1; /* Permite que o mapa cresça */
 }
