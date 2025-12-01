@@ -3,6 +3,10 @@
 from Parque.ParkingState import ParkingState
 from config import HOST, API_PORT
 
+# FASE 4: Importações para criptografia
+from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.hazmat.primitives import serialization
+import logging
 
 class ParkingLot:
     """Representa o parque de estacionamento completo."""
@@ -50,6 +54,26 @@ class ParkingLot:
         self.api_port = API_PORT  # Porta da API REST (vinda do config.py)
         # ------------------------------------------------------------
 
+        # FASE 4: GERAÇÃO DE CHAVES RSA
+
+        logging.info("[SEGURANÇA] A gerar par de chaves RSA...")
+
+        # Gerar chave privada RSA (2048 bits)
+        self.private_key = rsa.generate_private_key(
+            public_exponent=65537,  # Valor padrão recomendado
+            key_size=2048  # Tamanho da chave (2048 ou 4096)
+        )
+
+        # Extrair chave pública a partir da privada
+        self.public_key = self.private_key.public_key()
+
+        # Certificado será preenchido após registo no Gestor
+        self.certificate = None
+
+        logging.info("[SEGURANÇA] Par de chaves RSA gerado com sucesso.")
+        logging.info("[SEGURANÇA] Aguardando certificado do Gestor...")
+
+
     def info(self):
         """Devolve uma string com as informações principais do parque."""
         free, occupied = self.state.get_summary()
@@ -59,3 +83,33 @@ class ParkingLot:
             f"Tarifas: base={self.base_rate:.2f}€, hora={self.hourly_rate:.2f}€, máx={self.max_rate:.2f}€\n"
             f"Lugares livres: {free} | Ocupados: {occupied}"
         )
+
+
+# Teste temporário (apagar depois)
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
+
+    # Criar parque de teste
+    lot = ParkingLot(
+        name="Teste",
+        latitude=41.45,
+        longitude=-8.29,
+        base_rate=2.0,
+        hourly_rate=1.0,
+        max_rate=24.0
+    )
+
+    # Verificar se as chaves foram geradas
+    print("\n=== TESTE DE CHAVES ===")
+    print(f"Chave privada existe: {lot.private_key is not None}")
+    print(f"Chave pública existe: {lot.public_key is not None}")
+    print(f"Certificado: {lot.certificate}")
+
+    # Serializar chave pública para ver como fica
+    public_pem = lot.public_key.public_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PublicFormat.SubjectPublicKeyInfo
+    ).decode('utf-8')
+
+    print("\n=== CHAVE PÚBLICA (PEM) ===")
+    print(public_pem)

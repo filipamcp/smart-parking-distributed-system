@@ -106,6 +106,13 @@ def main():
     logging.info(f"API REST a correr em http://{HOST}:{API_PORT}")  # Log atualizado
 
     # 3. COMEÇAR O HEARTBEAT THREAD (MANAGER REGISTRATION)
+    #heartbeat_thread = Thread(
+    #    target=register_periodically,
+    #    args=(lot,),
+    #    daemon=True,
+    #)
+
+    # 3. COMEÇAR O HEARTBEAT THREAD (FASE 4: AGORA COM CERTIFICADO)
     heartbeat_thread = Thread(
         target=register_periodically,
         args=(lot,),
