@@ -1,15 +1,11 @@
 # gestor_registration.py
-"""
-Módulo responsável por registar periodicamente o Parque de Estacionamento
-no Gestor central fornecido pelos docentes.
-
-O registo é renovado a cada 3 minutos, de modo a que o parque seja mantivo
-ativo e visível para todos os grupos.
-"""
 
 import requests
 import time
 import logging
+import json
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
 
 # ATENÇÃO: Importar as URLs diretamente do config.py
 from config import (
@@ -17,7 +13,6 @@ from config import (
     MANAGER_URL_CERTIFICADO,
     REGISTER_INTERVAL,
 )
-from cryptography.hazmat.primitives import serialization
 
 
 def register_with_certificate_once(lot):
@@ -33,66 +28,62 @@ def register_with_certificate_once(lot):
         format=serialization.PublicFormat.SubjectPublicKeyInfo,
     )
 
-    # 2. Descodificar para 'utf-8' (para enviar no JSON)
+    # 2. Descodificar para 'utf-8' e limpar
     public_key_str = public_key_pem.decode("utf-8")
 
-    # ===== NOVO: Tentar diferentes formatos =====
-    # Alguns servidores podem ser sensíveis a whitespace extra
-    public_key_str_clean = public_key_str.strip()  # Remove espaços no início/fim
+    # --- SIMPLIFICAÇÃO / MELHORIA DE ROBUSTEZ NA LIMPEZA DA CHAVE ---
+    START_DELIMITER = "-----BEGIN PUBLIC KEY-----"
+    END_DELIMITER = "-----END PUBLIC KEY-----"
 
-    # Debug: Mostrar primeiras/últimas linhas
-    lines = public_key_str_clean.split("\n")
-    logging.debug(f"[GESTOR] Primeira linha: {lines[0]}")
-    logging.debug(f"[GESTOR] Última linha: {lines[-1]}")
-    logging.debug(f"[GESTOR] Total de linhas: {len(lines)}")
-    logging.debug(f"[GESTOR] Tamanho total: {len(public_key_str_clean)} chars")
+    public_key_base64 = public_key_str.replace(START_DELIMITER, "")
+    public_key_base64 = public_key_base64.replace(END_DELIMITER, "")
+    public_key_base64 = public_key_base64.replace("\n", "").strip()
+    # ------------------------------------------------------------------
+
+    # Debug: Mostrar chave limpa
+    logging.debug(f"[GESTOR] Chave pública (Base64) Limpa: {public_key_base64[:50]}...")
+    logging.debug(f"[GESTOR] Tamanho final: {len(public_key_base64)} chars")
     # ============================================
 
-    # 3. Construir payload
+    ## 3. Construir payload
     payload = {
         "nome": lot.name,
         "ip": lot.location_ip,
         "porta": lot.api_port,
-        "pubKey": public_key_str_clean,
+        "pubKey": public_key_base64,
     }
+
+    logging.info(f"[GESTOR] Payload (dados a enviar): {payload}")
+    # -----------------------------
 
     try:
         # 4. Enviar pedido POST
         logging.info(f"[GESTOR] A enviar POST para {MANAGER_URL_CERTIFICADO}")
 
-        # ===== NOVO: Headers explícitos =====
+        # Configurar headers para JSON
         headers = {
-            "Content-Type": "application/json; charset=utf-8",
-            "Accept": "text/plain, application/json",  # Aceita certificado PEM
+            "Content-Type": "application/json",
+            "Accept": "text/plain, application/json",
         }
 
         response = requests.post(
             MANAGER_URL_CERTIFICADO,
             json=payload,
-            headers=headers,  # ← Headers explícitos
+            headers=headers,
             timeout=10,
         )
-        # ====================================
 
         # 5. Processar resposta
-        if response.status_code == 200:
+        if response.status_code in [200, 201]:
             lot.certificate = response.text
-            logging.info("[GESTOR] Certificado atualizado com sucesso (200).")
+            if response.status_code == 200:
+                logging.info("[GESTOR] Certificado atualizado com sucesso (200).")
+            else:
+                logging.info(
+                    "[GESTOR] Novo parque registado e certificado obtido (201)."
+                )
 
             # Debug: Mostrar início do certificado recebido
-            cert_preview = (
-                response.text[:100] + "..."
-                if len(response.text) > 100
-                else response.text
-            )
-            logging.debug(f"[GESTOR] Certificado recebido: {cert_preview}")
-
-            return True
-
-        elif response.status_code == 201:
-            lot.certificate = response.text
-            logging.info("[GESTOR] Novo parque registado e certificado obtido (201).")
-
             cert_preview = (
                 response.text[:100] + "..."
                 if len(response.text) > 100
@@ -110,9 +101,8 @@ def register_with_certificate_once(lot):
                 f"[GESTOR] Resposta (primeiros 500 chars): {response.text[:500]}"
             )
 
-            # ===== NOVO: Mostrar headers da resposta =====
+            # NOVO: Mostrar headers da resposta
             logging.debug(f"[GESTOR] Response Headers: {dict(response.headers)}")
-            # ============================================
 
             return False
 
@@ -121,7 +111,7 @@ def register_with_certificate_once(lot):
         return False
 
     except Exception as e:
-        logging.error(f"[GESTOR] Erro: {e}")
+        logging.error(f"[GESTOR] Erro inesperado: {e}")
         import traceback
 
         logging.debug(traceback.format_exc())
@@ -131,12 +121,7 @@ def register_with_certificate_once(lot):
 def register_periodically(lot):
     """
     Função executada numa thread separada (daemon).
-    É responsável por enviar periodicamente um pedido POST ao Gestor,
-    contendo as informações básicas do parque: nome, IP e porta da API REST.
-
-    FASE 4: Agora faz DOIS tipos de registo:
-    1. Registo inicial com certificado (/parque_certificado) - UMA VEZ
-    2. Renovações periódicas simples (/parque) - A CADA 3 MINUTOS
+    Lida com o registo inicial (certificado) e a renovação periódica (heartbeat).
     """
 
     # FASE 1: REGISTO INICIAL COM CERTIFICADO
@@ -168,14 +153,14 @@ def register_periodically(lot):
     # FASE 2: RENOVAÇÕES PERIÓDICAS (HEARTBEAT)
 
     while True:
-        time.sleep(REGISTER_INTERVAL)  # Espera 3 minutos
+        time.sleep(REGISTER_INTERVAL)  # Espera o intervalo definido (ex: 3 minutos)
 
         # Payload SIMPLES para renovação (SEM chave pública)
         payload = {
             "nome": lot.name,
             "ip": lot.location_ip,
             "porta": lot.api_port,
-            # ← DIFERENÇA: NÃO inclui pubKey (renovação simples)
+            # NÃO inclui 'pubKey'
         }
 
         try:

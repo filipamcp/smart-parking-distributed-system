@@ -1,4 +1,3 @@
-# test_gestor_cert.py - VERSÃO ROBUSTA
 from cryptography import x509
 from cryptography.hazmat.primitives import serialization
 import os
@@ -7,13 +6,15 @@ from datetime import datetime, timezone
 
 print("A procurar certificado do Gestor...\n")
 
-# ===== DESCOBRIR CAMINHO DO CERTIFICADO (SMART) =====
-# Tenta várias localizações possíveis
+# --- LÓGICA DE PROCURA ROBUSTA DO CERTIFICADO ---
+# Tentamos várias localizações possíveis para o ficheiro 'manager_cert.pem'.
 possible_paths = [
-    "manager_cert.pem",  # Mesma pasta que o script
-    "certs/manager_cert.pem",  # Raiz → certs/
-    "../manager_cert.pem",  # certs/ → raiz
-    os.path.join(os.path.dirname(__file__), "manager_cert.pem"),  # Pasta do script
+    "manager_cert.pem",  # No diretório atual
+    "certs/manager_cert.pem",  # Na subpasta 'certs/'
+    "../manager_cert.pem",  # Um nível acima (se estiver numa subpasta)
+    os.path.join(
+        os.path.dirname(__file__), "manager_cert.pem"
+    ),  # No diretório do script
 ]
 
 CERT_PATH = None
@@ -23,6 +24,7 @@ for path in possible_paths:
         print(f"Certificado encontrado: {os.path.abspath(path)}\n")
         break
 
+# Se o certificado não for encontrado em nenhuma das localizações, terminamos.
 if not CERT_PATH:
     print(" ERRO: Certificado 'manager_cert.pem' não encontrado!")
     print("\n Locais onde procurei:")
@@ -37,29 +39,29 @@ if not CERT_PATH:
     print(f"\n Pasta atual: {os.getcwd()}")
     sys.exit(1)
 
-# ===== LER E VALIDAR CERTIFICADO =====
+# --- CARREGAR E ANALISAR O CERTIFICADO ---
 try:
-    # Ler ficheiro
-    with open(CERT_PATH, 'rb') as f:
+    # 1. Ler o ficheiro PEM
+    with open(CERT_PATH, "rb") as f:
         cert_pem = f.read()
 
     print(f" Ficheiro lido: {len(cert_pem)} bytes")
 
-    # Mostrar primeiras linhas
-    preview = cert_pem.decode('utf-8').split('\n')[:3]
+    # Mostrar apenas o início para verificar que é um PEM
+    preview = cert_pem.decode("utf-8").split("\n")[:3]
     print(f"\n Início do certificado:")
     for line in preview:
         print(f"   {line}")
     print("   ...")
 
-    # Carregar certificado X.509
+    # 2. Carregar o certificado X.509 para análise
     cert = x509.load_pem_x509_certificate(cert_pem)
 
     print("\n" + "=" * 60)
     print("CERTIFICADO DO GESTOR (CA) - VÁLIDO")
     print("=" * 60)
 
-    # Informações do certificado
+    # Impressão de informações essenciais (Subject e Issuer)
     print(f"\nSubject (Dono do certificado):")
     for attr in cert.subject:
         print(f"   • {attr.oid._name}: {attr.value}")
@@ -68,7 +70,9 @@ try:
     for attr in cert.issuer:
         print(f"   • {attr.oid._name}: {attr.value}")
 
+    # 3. Verificação do período de validade
     print("\nPeríodo de Validade:")
+    # Normalizamos datas para UTC para garantir a comparação correta
     not_before = cert.not_valid_before.replace(tzinfo=timezone.utc)
     not_after = cert.not_valid_after.replace(tzinfo=timezone.utc)
     now = datetime.now(timezone.utc)
@@ -83,37 +87,36 @@ try:
     else:
         print(" Certificado fora do período de validade!")
 
+    # Outros dados importantes do certificado
     print(f"\n Número de Série:")
     print(f"   {cert.serial_number}")
 
     print(f"\n Algoritmo de Assinatura:")
     print(f"   {cert.signature_algorithm_oid._name}")
 
-    # Extrair chave pública do Gestor
+    # 4. Extrair e serializar a chave pública
     public_key = cert.public_key()
     public_key_pem = public_key.public_bytes(
         encoding=serialization.Encoding.PEM,
-        format=serialization.PublicFormat.SubjectPublicKeyInfo
-    ).decode('utf-8')
+        format=serialization.PublicFormat.SubjectPublicKeyInfo,
+    ).decode("utf-8")
 
     print(f"\n Chave Pública do Gestor (RSA):")
     print("-" * 60)
-    lines = public_key_pem.split('\n')
-    print(lines[0])  # -----BEGIN PUBLIC KEY-----
-    print(f"... ({len([l for l in lines if l and not l.startswith('-----')])} linhas de Base64) ...")
-    print(lines[-2] if lines[-1] == '' else lines[-1])  # -----END PUBLIC KEY-----
+    lines = public_key_pem.split("\n")
+    print(lines[0])  # Imprime o BEGIN
+    print(
+        f"... ({len([l for l in lines if l and not l.startswith('-----')])} linhas de Base64) ..."
+    )
+    print(lines[-2] if lines[-1] == "" else lines[-1])  # Imprime o END
     print("-" * 60)
 
     print("\n" + "=" * 60)
     print(" CERTIFICADO CARREGADO COM SUCESSO!")
     print("=" * 60)
 
-    print("\n UTILIZAÇÃO NA FASE 4:")
-    print("  Pessoa 1 (tu):  Trabalho concluído!")
-    print("  Pessoa 2: Vai assinar respostas e incluir certificado do PARQUE")
-    print("  Pessoa 3: Vai usar ESTE certificado para validar")
-
-    # Guardar chave pública separada (facilita uso pela Pessoa 3)
+    # 5. Guardar a chave pública num ficheiro separado
+    # Esta chave é essencial para verificar assinaturas do Gestor.
     output_dir = os.path.dirname(CERT_PATH) or "."
     output_path = os.path.join(output_dir, "manager_public_key.pem")
 

@@ -1,14 +1,24 @@
 # api_rest.py
 import math
-from flask import Flask, jsonify, request, render_template
-from Parque.ParkingLot import ParkingLot  # Precisamos disto para o type hinting
-from datetime import datetime  # Para o endpoint de previsão
+from flask import Flask, jsonify, request, render_template, abort
+from Parque.ParkingLot import ParkingLot
+from datetime import datetime
 from flask_cors import CORS
+import json
+from functools import wraps
+import logging
+
+# Configuração de Logging para debug
+logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 
 
-# Lógica copiada de ParkingSpace.py para o /stats/prediction
+# ----------------------------------------------------
+# LÓGICA DE APOIO
+# ----------------------------------------------------
+
+
 def get_probabilities():
-    """Define PO e PL dinamicamente conforme a hora do dia."""
+    """Define a tendência de ocupação dinamicamente conforme a hora do dia."""
     hour = datetime.now().hour
 
     if 7 <= hour < 10:
@@ -30,33 +40,153 @@ def get_probabilities():
     return hour, tendencia, desc
 
 
+# ----------------------------------------------------
+# DECORATOR: Estrutura a resposta segura (FASE 4)
+# ----------------------------------------------------
+
+
+def lot_security_response(f):
+    """
+    Decorator para endpoints seguros:
+    1. Executa a função do endpoint para obter a mensagem JSON.
+    2. Adiciona a assinatura da mensagem (CRUCIAL: json.dumps com sort_keys=True).
+    3. Adiciona o certificado em formato PEM.
+    """
+
+    @wraps(f)
+    def wrapper(*args, **kwargs):
+        lot = args[0]  # Assume-se que 'lot' é o primeiro argumento passado pela lambda
+
+        # 1. Obter a mensagem de dados (JSON) do endpoint
+        message_json = f(*args, **kwargs)
+
+        # Serializar o JSON para string para assinar. sort_keys=True é OBRIGATÓRIO.
+        message_str = json.dumps(message_json, sort_keys=True)
+
+        # 2. Gerar a assinatura
+        try:
+            signature = lot.sign_message(message_str)
+        except Exception as e:
+            logging.error(f"[SEGURANÇA] Falha ao assinar mensagem: {e}")
+            signature = "Erro na Assinatura"
+
+        # 3. Obter o certificado (PEM)
+        certificate_pem = (
+            lot.certificate if lot.certificate else "Certificado Indisponível"
+        )
+
+        # 4. Construir a resposta final (envelope seguro)
+        secure_response = {
+            "assinatura": signature,
+            "certificado": certificate_pem,
+            "mensagem": message_json,
+        }
+
+        return jsonify(secure_response), 200  # Resposta HTTP 200 OK
+
+    return wrapper
+
+
+# ----------------------------------------------------
+# ENDPOINTS SEGUROS (FASE 4)
+# ----------------------------------------------------
+
+
+@lot_security_response
+def get_secure_park_info(lot: ParkingLot):
+    """
+    Endpoint /secure/info. Devolve a informação completa do parque
+    dentro do envelope seguro.
+    """
+    free, occupied = lot.state.get_summary()
+
+    # Estrutura JSON que será a 'mensagem'
+    message_json = {
+        "nome": lot.name,
+        "localizacao": lot.location,
+        "tarifas": {
+            "base": lot.base_rate,
+            "hora": lot.hourly_rate,
+            "max": lot.max_rate,
+        },
+        "lugares": {
+            "total": lot.state.get_total_spots(),
+            "livres": free,
+            "ocupados": occupied,
+        },
+        "estado": lot.state.get_all_spots_info(),  # Lista de spots completos
+    }
+    return message_json  # Retorna apenas a mensagem
+
+
+@lot_security_response
+def calculate_secure_cost(lot: ParkingLot):
+    """
+    Endpoint /secure/custo?tempo=X. Calcula o custo de estadia (em minutos)
+    e devolve a resposta segura.
+    """
+    # 1. Obter 'tempo' (em minutos) do query string: /secure/custo?tempo=X
+    try:
+        tempo_min_str = request.args.get("tempo")
+        if not tempo_min_str:
+            # Não podemos usar jsonify aqui porque o decorator espera o corpo
+            # da mensagem, por isso usamos abort() para parar o pedido antes.
+            return abort(
+                400, description="O parâmetro 'tempo' (em minutos) é obrigatório."
+            )
+
+        tempo_min = int(tempo_min_str)
+        if tempo_min < 0:
+            return abort(400, description="O tempo não pode ser negativo.")
+
+    except ValueError:
+        return abort(
+            400,
+            description=f"O valor de 'tempo' é inválido: '{tempo_min_str}'. Deve ser um número inteiro positivo.",
+        )
+
+    horas = tempo_min / 60.0
+
+    # Lógica de cálculo de custo (copiada de /cost, mas usando horas)
+    if horas <= 1:
+        custo = lot.base_rate
+    else:
+        custo = lot.base_rate + ((horas - 1) * lot.hourly_rate)
+
+    # Aplicar tarifa máxima
+    custo_final = min(custo, lot.max_rate)
+
+    # Estrutura JSON que será a 'mensagem'
+    message_json = {
+        "tempo_minutos": tempo_min,
+        "tempo_horas": horas,
+        "valor": round(custo_final, 2),
+    }
+    return message_json  # Retorna apenas a mensagem
+
+
+# ----------------------------------------------------
+# CRIAÇÃO DA API
+# ----------------------------------------------------
+
+
 def create_api(lot: ParkingLot):
     """
     Cria e configura a aplicação Flask, recebendo o objeto 'lot' partilhado.
     """
     app = Flask(__name__)
 
-    # CORREÇÃO CORS: Adiciona os cabeçalhos para permitir comunicação Cross-Origin
     CORS(app)
-
-    # Guardamos uma referência ao nosso objeto 'lot' partilhado
     app.config["PARKING_LOT"] = lot
 
-    # ... (Rotas /info, /cost, /tariffs, /map, /details permanecem iguais)
+    # --- ROTAS NORMAIS (EXISTENTES) ---
 
     @app.route("/info", methods=["GET"])
     def get_info():
-        """
-        Endpoint /info
-        Devolve o estado atual do parque, conforme.
-        """
-        lot = app.config["PARKING_LOT"]  # recupera o objeto guardado na config
-        free, occupied = (
-            lot.state.get_summary()
-        )  # Thread-safe - devolve o nº de vagas livres e ocupadas
+        lot = app.config["PARKING_LOT"]
+        free, occupied = lot.state.get_summary()
         total_spots = free + occupied
 
-        # Montar a resposta como pedido no enunciado
         info_data = {
             "nome": lot.name,
             "lotação": total_spots,
@@ -71,10 +201,6 @@ def create_api(lot: ParkingLot):
 
     @app.route("/cost", methods=["GET"])
     def get_cost():
-        """
-        Endpoint /cost
-        Calcula o custo de estadia, conforme.
-        """
         lot = app.config["PARKING_LOT"]
         tempo_str = request.args.get("tempo")
 
@@ -100,23 +226,17 @@ def create_api(lot: ParkingLot):
 
         horas = tempo_min / 60.0
 
-        # Primeira hora = tarifa base, horas adicionais = hourly_rate
         if horas <= 1:
             custo = lot.base_rate
         else:
             custo = lot.base_rate + ((horas - 1) * lot.hourly_rate)
 
-        # Aplicar tarifa máxima
         custo_final = min(custo, lot.max_rate)
 
         return jsonify({"valor": round(custo_final, 2)}), 200
 
     @app.route("/tariffs", methods=["GET"])
     def get_tariffs():
-        """
-        Endpoint /tariffs
-        Devolve todas as tarifas, métodos de pagamento e descontos.
-        """
         lot = app.config["PARKING_LOT"]
 
         tariffs_data = {
@@ -131,10 +251,6 @@ def create_api(lot: ParkingLot):
 
     @app.route("/map", methods=["GET"])
     def get_map():
-        """
-        Endpoint /map
-        Devolve o estado detalhado por piso, vagas especiais e a lista total.
-        """
         lot = app.config["PARKING_LOT"]
 
         pisos, especiais, lista_spots = lot.state.get_detailed_map()
@@ -148,10 +264,6 @@ def create_api(lot: ParkingLot):
 
     @app.route("/details", methods=["GET"])
     def get_details():
-        """
-        Endpoint /details
-        Devolve regras, informações de segurança e apoio ao cliente.
-        """
         lot = app.config["PARKING_LOT"]
 
         details_data = {
@@ -164,21 +276,15 @@ def create_api(lot: ParkingLot):
         }
         return jsonify(details_data), 200
 
-    # Pacote de Endpoints de Estatística
+    # --- ROTAS DE ESTATÍSTICA ---
 
     @app.route("/stats/occupancy", methods=["GET"])
     def get_stats_occupancy():
-        """
-        Endpoint /stats/occupancy
-        Devolve a taxa de ocupação atual em percentagem.
-        """
         lot = app.config["PARKING_LOT"]
-        # 🌟 CORREÇÃO APLICADA AQUI 🌟
-        free, occupied = lot.state.get_summary()  # Usa a função correta do ParkingState
+        free, occupied = lot.state.get_summary()
 
         total = free + occupied
 
-        # Evitar divisão por zero se o parque estiver vazio (total=0)
         if total == 0:
             percent_ocupacao = 0.0
         else:
@@ -192,16 +298,9 @@ def create_api(lot: ParkingLot):
         }
         return jsonify(stats_data), 200
 
-    # ... (Rotas /spots/available, /stats/prediction, /health, / permanecem iguais)
-
     @app.route("/spots/available", methods=["GET"])
     def get_spots_available():
-        """
-        Endpoint /spots/available
-        Devolve uma lista apenas com os IDs das vagas livres.
-        """
         lot = app.config["PARKING_LOT"]
-        # Chama a nova função que criámos no ParkingState
         lista_vagas = lot.state.get_available_spots_list()
 
         available_data = {
@@ -212,11 +311,6 @@ def create_api(lot: ParkingLot):
 
     @app.route("/stats/prediction", methods=["GET"])
     def get_stats_prediction():
-        """
-        Endpoint /stats/prediction
-        Devolve a tendência de ocupação (encher/esvaziar) com base na hora.
-        """
-        # Chama a função de probabilidades que adicionámos no topo deste ficheiro
         hora, tendencia, desc = get_probabilities()
 
         prediction_data = {
@@ -226,20 +320,26 @@ def create_api(lot: ParkingLot):
         }
         return jsonify(prediction_data), 200
 
-    # Fim dos Endpoints de Estatística
+    # --- ROTAS DE HEALTH CHECK E HOME ---
 
     @app.route("/health", methods=["GET"])
     def get_health():
-        """
-        (Extra) Endpoint de health-check para verificar se a API está viva.
-        """
         return jsonify({"status": "ok"}), 200
 
     @app.route("/")
     def home():
-        """
-        Página principal da interface web do parque.
-        """
         return render_template("index.html")
+
+    # --- REGISTO DOS ENDPOINTS SEGUROS (FASE 4) ---
+
+    # 1. Endpoint /secure/info
+    app.route("/secure/info", methods=["GET"], endpoint="secure_info_endpoint")(
+        lambda: get_secure_park_info(app.config["PARKING_LOT"])
+    )
+
+    # 2. Endpoint /secure/custo
+    app.route("/secure/custo", methods=["GET"], endpoint="secure_custo_endpoint")(
+        lambda: calculate_secure_cost(app.config["PARKING_LOT"])
+    )
 
     return app
