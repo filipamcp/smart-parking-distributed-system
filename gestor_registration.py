@@ -28,29 +28,20 @@ def register_with_certificate_once(lot):
         format=serialization.PublicFormat.SubjectPublicKeyInfo,
     )
 
-    # 2. Descodificar para 'utf-8' e limpar
+    # 2. Descodificar para 'utf-8'.
     public_key_str = public_key_pem.decode("utf-8")
 
-    # --- SIMPLIFICAÇÃO / MELHORIA DE ROBUSTEZ NA LIMPEZA DA CHAVE ---
-    START_DELIMITER = "-----BEGIN PUBLIC KEY-----"
-    END_DELIMITER = "-----END PUBLIC KEY-----"
-
-    public_key_base64 = public_key_str.replace(START_DELIMITER, "")
-    public_key_base64 = public_key_base64.replace(END_DELIMITER, "")
-    public_key_base64 = public_key_base64.replace("\n", "").strip()
-    # ------------------------------------------------------------------
-
-    # Debug: Mostrar chave limpa
-    logging.debug(f"[GESTOR] Chave pública (Base64) Limpa: {public_key_base64[:50]}...")
-    logging.debug(f"[GESTOR] Tamanho final: {len(public_key_base64)} chars")
-    # ============================================
+    # Debug: Mostrar chave PEM completa
+    logging.debug(
+        f"[GESTOR] Chave pública (PEM) completa (Primeiras linhas):\n{public_key_str[:150]}..."
+    )
 
     ## 3. Construir payload
     payload = {
         "nome": lot.name,
         "ip": lot.location_ip,
         "porta": lot.api_port,
-        "pubKey": public_key_base64,
+        "pubKey": public_key_str,
     }
 
     logging.info(f"[GESTOR] Payload (dados a enviar): {payload}")
