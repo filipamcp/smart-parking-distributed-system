@@ -1,5 +1,7 @@
 from cryptography import x509
-from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives import serialization, hashes
+from cryptography.hazmat.primitives.asymmetric import padding
+from cryptography.exceptions import InvalidSignature
 import os
 import sys
 from datetime import datetime, timezone
@@ -7,14 +9,11 @@ from datetime import datetime, timezone
 print("A procurar certificado do Gestor...\n")
 
 # --- LÓGICA DE PROCURA ROBUSTA DO CERTIFICADO ---
-# Tentamos várias localizações possíveis para o ficheiro 'manager_cert.pem'.
 possible_paths = [
-    "manager_cert.pem",  # No diretório atual
-    "certs/manager_cert.pem",  # Na subpasta 'certs/'
-    "../manager_cert.pem",  # Um nível acima (se estiver numa subpasta)
-    os.path.join(
-        os.path.dirname(__file__), "manager_cert.pem"
-    ),  # No diretório do script
+    "manager_cert.pem",
+    "certs/manager_cert.pem",
+    "../manager_cert.pem",
+    os.path.join(os.path.dirname(__file__), "manager_cert.pem"),
 ]
 
 CERT_PATH = None
@@ -24,121 +23,106 @@ for path in possible_paths:
         print(f"Certificado encontrado: {os.path.abspath(path)}\n")
         break
 
-# Se o certificado não for encontrado em nenhuma das localizações, terminamos.
 if not CERT_PATH:
     print(" ERRO: Certificado 'manager_cert.pem' não encontrado!")
-    print("\n Locais onde procurei:")
-    for path in possible_paths:
-        abs_path = os.path.abspath(path)
-        exists = "✅" if os.path.exists(path) else "❌"
-        print(f"   {exists} {abs_path}")
-
-    print("\n SOLUÇÃO:")
-    print("   1. Coloca 'manager_cert.pem' na raiz do projeto (Projeto-FSD/)")
-    print("   2. OU na pasta 'certs/' (Projeto-FSD/certs/)")
-    print(f"\n Pasta atual: {os.getcwd()}")
     sys.exit(1)
 
-# --- CARREGAR E ANALISAR O CERTIFICADO ---
 try:
-    # 1. Ler o ficheiro PEM
+
+    # CERTIFICADO DO GESTOR (CA)
+
     with open(CERT_PATH, "rb") as f:
         cert_pem = f.read()
 
-    print(f" Ficheiro lido: {len(cert_pem)} bytes")
-
-    # Mostrar apenas o início para verificar que é um PEM
-    preview = cert_pem.decode("utf-8").split("\n")[:3]
-    print(f"\n Início do certificado:")
-    for line in preview:
-        print(f"   {line}")
-    print("   ...")
-
-    # 2. Carregar o certificado X.509 para análise
     cert = x509.load_pem_x509_certificate(cert_pem)
 
-    print("\n" + "=" * 60)
-    print("CERTIFICADO DO GESTOR (CA) - VÁLIDO")
-    print("=" * 60)
-
-    # Impressão de informações essenciais (Subject e Issuer)
-    print(f"\nSubject (Dono do certificado):")
-    for attr in cert.subject:
-        print(f"   • {attr.oid._name}: {attr.value}")
-
-    print(f"\nIssuer (Quem emitiu o certificado):")
-    for attr in cert.issuer:
-        print(f"   • {attr.oid._name}: {attr.value}")
-
-    # 3. Verificação do período de validade
-    print("\nPeríodo de Validade:")
-    # Normalizamos datas para UTC para garantir a comparação correta
-    not_before = cert.not_valid_before.replace(tzinfo=timezone.utc)
-    not_after = cert.not_valid_after.replace(tzinfo=timezone.utc)
+    # Verificação temporal do Gestor
     now = datetime.now(timezone.utc)
+    if not (
+        cert.not_valid_before.replace(tzinfo=timezone.utc)
+        <= now
+        <= cert.not_valid_after.replace(tzinfo=timezone.utc)
+    ):
+        print(" ERRO: Certificado do Gestor fora do período de validade.")
+        sys.exit(1)
 
-    print(f"   • Válido DE:  {not_before}")
-    print(f"   • Válido ATÉ: {not_after}")
+    public_key_gestor = cert.public_key()
 
-    print()
+    # PARTE 1 — VERIFICAÇÃO DO CERTIFICADO DO PARQUE
+    # (RSA + PKCS1v15 + SHA256)
 
-    if not_before <= now <= not_after:
-        print(" Certificado está dentro do período de validade!")
-    else:
-        print(" Certificado fora do período de validade!")
+    PARK_CERT_PATH = "certs/park_cert.pem"
 
-    # Outros dados importantes do certificado
-    print(f"\n Número de Série:")
-    print(f"   {cert.serial_number}")
+    if not os.path.exists(PARK_CERT_PATH):
+        print(" ERRO: Certificado do Parque não encontrado.")
+        sys.exit(1)
 
-    print(f"\n Algoritmo de Assinatura:")
-    print(f"   {cert.signature_algorithm_oid._name}")
+    with open(PARK_CERT_PATH, "rb") as f:
+        park_cert_pem = f.read()
 
-    # 4. Extrair e serializar a chave pública
-    public_key = cert.public_key()
-    public_key_pem = public_key.public_bytes(
-        encoding=serialization.Encoding.PEM,
-        format=serialization.PublicFormat.SubjectPublicKeyInfo,
-    ).decode("utf-8")
+    park_cert = x509.load_pem_x509_certificate(park_cert_pem)
 
-    print(f"\n Chave Pública do Gestor (RSA):")
-    print("-" * 60)
-    lines = public_key_pem.split("\n")
-    print(lines[0])  # Imprime o BEGIN
-    print(
-        f"... ({len([l for l in lines if l and not l.startswith('-----')])} linhas de Base64) ..."
+    # Verificação temporal do Parque
+    if not (
+        park_cert.not_valid_before.replace(tzinfo=timezone.utc)
+        <= now
+        <= park_cert.not_valid_after.replace(tzinfo=timezone.utc)
+    ):
+        print(" ERRO: Certificado do Parque fora do período de validade.")
+        sys.exit(1)
+
+    # Verificação criptográfica da assinatura do certificado
+    public_key_gestor.verify(
+        signature=park_cert.signature,
+        data=park_cert.tbs_certificate_bytes,
+        padding=padding.PKCS1v15(),
+        algorithm=hashes.SHA256(),
     )
-    print(lines[-2] if lines[-1] == "" else lines[-1])  # Imprime o END
-    print("-" * 60)
 
-    print("\n" + "=" * 60)
-    print(" CERTIFICADO CARREGADO COM SUCESSO!")
-    print("=" * 60)
+    print("\n CERTIFICADO DO PARQUE VALIDADO COM SUCESSO")
 
-    # 5. Guardar a chave pública num ficheiro separado
-    # Esta chave é essencial para verificar assinaturas do Gestor.
-    output_dir = os.path.dirname(CERT_PATH) or "."
-    output_path = os.path.join(output_dir, "manager_public_key.pem")
+    # PARTE 2 — VERIFICAÇÃO DA ASSINATURA DA MENSAGEM
+    # (RSA + PSS + SHA256)
 
-    print(f"\nA guardar chave pública extraída...")
-    with open(output_path, "w") as f:
-        f.write(public_key_pem)
-    print(f"   Guardado em: {os.path.abspath(output_path)}")
+    print("\nA verificar assinatura da mensagem...")
 
-    print("\nTESTE CONCLUÍDO COM SUCESSO!\n")
+    # --- EXEMPLO DE DADOS RECEBIDOS ---
+    # (normalmente viriam de uma resposta HTTP / payload JSON)
+    mensagem = "Mensagem recebida do Parque"
+    assinatura_recebida = "ASSINATURA_DO_PARQUE"
 
-except FileNotFoundError as e:
-    print(f" ERRO: {e}")
-    print(f"\n Pasta atual: {os.getcwd()}")
+    # 1. Codificar assinatura em cp437 → bytes
+    assinatura_bytes = assinatura_recebida.encode("cp437")
+
+    # 2. Obter chave pública do Parque a partir do certificado validado
+    public_key_parque = park_cert.public_key()
+
+    # 3. Verificar assinatura (PSS + SHA256)
+    try:
+        public_key_parque.verify(
+            signature=assinatura_bytes,
+            data=mensagem.encode("utf-8"),
+            padding=padding.PSS(
+                mgf=padding.MGF1(hashes.SHA256()),
+                salt_length=padding.PSS.MAX_LENGTH,
+            ),
+            algorithm=hashes.SHA256(),
+        )
+
+        print("\n" + "=" * 60)
+        print(" ASSINATURA DA MENSAGEM VÁLIDA")
+        print(" Verificada com RSA-PSS + SHA256")
+        print("=" * 60)
+
+    except InvalidSignature:
+        print("\n" + "=" * 60)
+        print(" ERRO: Assinatura da mensagem é INVÁLIDA")
+        print("=" * 60)
+        sys.exit(1)
+
+    print("\nPROCESSO CONCLUÍDO COM SUCESSO\n")
 
 except Exception as e:
-    print(f" ERRO ao processar certificado: {e}")
-    print("\n Stack trace completo:")
+    print(f" ERRO: {e}")
     import traceback
-
     traceback.print_exc()
-
-    print("\n Possíveis causas:")
-    print("   • Ficheiro corrompido")
-    print("   • Formato inválido (não é PEM)")
-    print("   • Certificado codificado incorretamente")
