@@ -5,38 +5,29 @@
     <title>Monitor de Parques de Estacionamento</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-    
     <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-
 </head>
 <body>
 <header class="header">
     <div class="header__content">
         <h1 class="header__title">Monitor de Parques de Estacionamento</h1>
         <p class="header__subtitle">Selecione um parque para ver os detalhes</p>
-        
         <button id="btn-refresh-global" class="btn btn--refresh-icon" aria-label="Atualizar todos os dados">&#x21BB;</button>
     </div>
 </header>
 
 <main class="layout">
     <section class="panel panel--left">
-        <h2 class="panel__title">
-            Lista de parques
-            </h2>
-        <ul class="parks-list" id="parks-list">
-        </ul>
+        <h2 class="panel__title">Lista de parques</h2>
+        <ul class="parks-list" id="parks-list"></ul>
     </section>
 
     <section class="panel panel--right">
-        
         <div class="cards-grid">
-
             <article class="card card--main-details">
                 <h2 class="card__title">Detalhes do Parque</h2>
                 <p class="card__subtitle" id="park-name">A carregar...</p>
-
                 <div class="details-grid">
                     <div class="details-grid__item">
                         <span class="details-grid__label">Lotação:</span>
@@ -66,7 +57,6 @@
                         <span class="details-grid__label">Tarifa máxima:</span>
                         <span class="details-grid__value" id="tarifa-max">-</span>
                     </div>
-                    
                     <div class="details-grid__item" style="border-top: 1px solid #e5e7eb; padding-top: 0.5rem; margin-top: 0.5rem;">
                         <span class="details-grid__label">Tendência (Ocupação):</span>
                         <span class="details-grid__value" id="tendencia-ocupacao">-</span>
@@ -76,12 +66,17 @@
 
             <article class="card">
                 <h2 class="card__title">Simulador de Custo</h2>
-
                 <div class="form-row">
                     <label for="tempo" class="form-row__label">Tempo (minutos):</label>
                     <input type="number" id="tempo" class="form-row__input" min="0" value="90">
                     <button id="btn-calc" class="btn" aria-label="Calcular custo">&#x21BB;</button>
                 </div>
+                <div class="form-row">
+                    <label style="font-size: 0.9rem; cursor: pointer;">
+                        <input type="checkbox" id="check-via-verde"> Aplicar Via Verde (10%)
+                    </label>
+                </div>
+                <p id="custo-descricao" style="font-size: 0.85rem; color: #0f766e; font-weight: 500; margin-bottom: 0.5rem; min-height: 1.2rem;"></p>
 
                 <p class="card__result">
                     <span class="card__result-label">Valor estimado:</span>
@@ -91,7 +86,8 @@
             
             <article class="card">
                 <h2 class="card__title">Tarifas e Pagamento</h2>
-                <div id="tarifas-e-pagamento-container"> <p class="regra-item">
+                <div id="tarifas-e-pagamento-container">
+                    <p class="regra-item">
                         <span class="details-grid__label">Tarifa Noite (21h-06h):</span>
                         <span class="details-grid__value" id="tarifa-noite">-</span>
                     </p>
@@ -107,13 +103,11 @@
                         <span class="details-grid__label">Métodos de Pagamento:</span>
                         <span class="details-grid__value" id="metodos-pag">-</span>
                     </p>
-
                 </div>
             </article>
             
             <article class="card"> 
                 <h2 class="card__title">Regras e Apoio</h2>
-                
                 <div id="regras-e-apoio-container">
                     <p class="regra-item">
                         <span class="details-grid__label">Segurança/CCTV:</span> 
@@ -134,37 +128,30 @@
                 </div>
             </article>
 
-
             <article class="card card--mapa" style="min-height: 400px;"> 
                 <h2 class="card__title">Localização do Parque (Mapa)</h2>
-                
                 <div style="margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid #e5e7eb;">
                     <p style="font-size: 0.9rem; font-weight: 600;">
                         Localização (WGS84): 
                         Lat: <span id="lat-value">N/D</span> | Lon: <span id="lon-value">N/D</span>
                     </p>
                 </div>
-                
-                <div id="mapa-localizacao-render" class="mapa-container-flex" style="background-color: #e2e8f0; border-radius: 0.5rem; display: flex; align-items: center; justify-content: center; color: #4a5568;">
+                <div id="mapa-localizacao-render" class="mapa-container-flex" style="background-color: #e2e8f0; border-radius: 0.5rem; min-height: 300px; display: flex; align-items: center; justify-content: center; color: #4a5568;">
                     A carregar mapa...
                 </div>
             </article>
 
             <article class="card" style="min-height: 400px;"> 
                 <h2 class="card__title">Resumo Detalhado de Vagas</h2>
-                
                 <div id="mapa-vagas" style="overflow: auto; min-height: 350px; padding: 0;">
                     <p>A carregar informações detalhadas de vagas e pisos...</p>
                 </div>
             </article>
-
         </div>
-        
     </section>
 </main>
 
 <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
-
 <script src="{{ url_for('static', filename='js/main.js') }}"></script>
 </body>
 </html>

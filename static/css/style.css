@@ -550,13 +550,19 @@ body {
     }
 }
 
-/* Regra para o Card do Mapa: Força os filhos a organizarem-se em coluna e preencherem o espaço */
-.card--mapa {
-    display: flex; /* Ativa o Flexbox */
-    flex-direction: column; /* Organiza os elementos verticalmente */
+/* No seu style.css, adicione ou atualize estas regras: */
+
+#mapa-localizacao-render {
+    flex-grow: 1;
+    min-height: 300px; /* Garante que o mapa tem espaço para crescer */
+    width: 100%;
+    border-radius: 0.5rem;
+    overflow: hidden;
+    border: 1px solid #e5e7eb;
 }
 
-/* Regra para o Container do Mapa: Permite que cresça e ocupe o espaço restante */
-#mapa-localizacao-render {
-    flex-grow: 1; /* Permite que o mapa cresça */
+.card--mapa {
+    display: flex;
+    flex-direction: column;
+    min-height: 400px; /* Ajuste conforme o layout desejado */
 }
