@@ -199,7 +199,7 @@ def create_api(lot: ParkingLot):
         }
         return jsonify(info_data), 200
 
-    @app.route("/cost", methods=["GET"])
+    @app.route("/custo", methods=["GET"])
     def get_cost():
         lot = app.config["PARKING_LOT"]
         tempo_str = request.args.get("tempo")
@@ -252,12 +252,15 @@ def create_api(lot: ParkingLot):
     @app.route("/map", methods=["GET"])
     def get_map():
         lot = app.config["PARKING_LOT"]
-
         pisos, especiais, lista_spots = lot.state.get_detailed_map()
 
+        # Converter todas as chaves de piso para string para evitar erro de ordenação JSON
+        pisos_limpos = {str(k): v for k, v in pisos.items()}
+        especiais_limpos = {str(k): v for k, v in especiais.items()}
+
         map_data = {
-            "resumo_pisos": pisos,
-            "resumo_vagas_especiais": especiais,
+            "resumo_pisos": pisos_limpos,
+            "resumo_vagas_especiais": especiais_limpos,
             "mapa_completo_vagas": lista_spots,
         }
         return jsonify(map_data), 200

@@ -1,42 +1,26 @@
 # gestor_registration.py
-
 import requests
 import time
 import logging
-import json
+import os
 from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric import rsa
-
-# ATENÇÃO: Importar as URLs diretamente do config.py
 from config import (
     MANAGER_URL,
     MANAGER_URL_CERTIFICADO,
     REGISTER_INTERVAL,
+    PARK_CERT_PATH,  # Importa o caminho centralizado
 )
 
 
 def register_with_certificate_once(lot):
-    """
-    FASE 4: Regista o parque no Gestor e obtém o certificado digital.
-    Esta função deve ser chamada UMA VEZ no início, antes do loop periódico.
-    """
     logging.info("[GESTOR] A iniciar registo seguro com certificado...")
 
-    # 1. Serializar chave pública para formato PEM
     public_key_pem = lot.public_key.public_bytes(
         encoding=serialization.Encoding.PEM,
         format=serialization.PublicFormat.SubjectPublicKeyInfo,
     )
-
-    # 2. Descodificar para 'utf-8'.
     public_key_str = public_key_pem.decode("utf-8")
 
-    # Debug: Mostrar chave PEM completa
-    logging.debug(
-        f"[GESTOR] Chave pública (PEM) completa (Primeiras linhas):\n{public_key_str[:150]}..."
-    )
-
-    ## 3. Construir payload
     payload = {
         "nome": lot.name,
         "ip": lot.location_ip,
@@ -44,68 +28,32 @@ def register_with_certificate_once(lot):
         "pubKey": public_key_str,
     }
 
-    logging.info(f"[GESTOR] Payload (dados a enviar): {payload}")
-    # -----------------------------
-
     try:
-        # 4. Enviar pedido POST
-        logging.info(f"[GESTOR] A enviar POST para {MANAGER_URL_CERTIFICADO}")
-
-        # Configurar headers para JSON
-        headers = {
-            "Content-Type": "application/json",
-            "Accept": "text/plain, application/json",
-        }
-
+        headers = {"Content-Type": "application/json"}
         response = requests.post(
-            MANAGER_URL_CERTIFICADO,
-            json=payload,
-            headers=headers,
-            timeout=10,
+            MANAGER_URL_CERTIFICADO, json=payload, headers=headers, timeout=10
         )
 
-        # 5. Processar resposta
         if response.status_code in [200, 201]:
             lot.certificate = response.text
-            if response.status_code == 200:
-                logging.info("[GESTOR] Certificado atualizado com sucesso (200).")
-            else:
-                logging.info(
-                    "[GESTOR] Novo parque registado e certificado obtido (201)."
-                )
 
-            # Debug: Mostrar início do certificado recebido
-            cert_preview = (
-                response.text[:100] + "..."
-                if len(response.text) > 100
-                else response.text
-            )
-            logging.debug(f"[GESTOR] Certificado recebido: {cert_preview}")
+            # --- NOVO: GRAVAR CERTIFICADO NO DISCO ---
+            try:
+                with open(PARK_CERT_PATH, "w") as f:
+                    f.write(response.text)
+                logging.info(f"[GESTOR] Certificado gravado em: {PARK_CERT_PATH}")
+            except Exception as e:
+                logging.error(f"[GESTOR] Erro ao gravar certificado no disco: {e}")
 
             return True
-
         else:
             logging.error(
-                f"[GESTOR] Falha no registo certificado → {response.status_code}"
+                f"[GESTOR] Falha no registo certificado: {response.status_code}"
             )
-            logging.error(
-                f"[GESTOR] Resposta (primeiros 500 chars): {response.text[:500]}"
-            )
-
-            # NOVO: Mostrar headers da resposta
-            logging.debug(f"[GESTOR] Response Headers: {dict(response.headers)}")
-
             return False
 
-    except requests.exceptions.Timeout:
-        logging.error("[GESTOR] Timeout ao contactar o Gestor.")
-        return False
-
     except Exception as e:
-        logging.error(f"[GESTOR] Erro inesperado: {e}")
-        import traceback
-
-        logging.debug(traceback.format_exc())
+        logging.error(f"[GESTOR] Erro inesperado no registo: {e}")
         return False
 
 

@@ -1,39 +1,56 @@
 import threading
 import logging
-from Lugar.ParkingSpace import ParkingSpace
-from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import padding
 import socket
 import json
 import os
+import time
+from Lugar.ParkingSpace import ParkingSpace
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import padding
 
-SERVER_HOST = "127.0.0.1"
-SERVER_PORT = 9000
+# Importação centralizada do config
+from config import HOST, PORT, PARK_CERT_PATH, PARK_PRIVATE_KEY_PATH
 
-# --- Caminhos corretos quando executado com: python -m Lugar.client
-PROJECT_ROOT = os.path.abspath(
-    os.path.join(os.path.dirname(__file__), "..")
-)
-
-CERT_PATH = os.path.join(PROJECT_ROOT, "certs", "park_cert.pem")
-PRIVATE_KEY_PATH = os.path.join(PROJECT_ROOT, "certs", "park_private_key.pem")
-
-# Carregar chave privada UMA vez
-with open(PRIVATE_KEY_PATH, "rb") as f:
-    PRIVATE_KEY = serialization.load_pem_private_key(f.read(), password=None)
+# Configurações do Servidor vindas do config
+SERVER_HOST = HOST
+SERVER_PORT = PORT
 
 
-def send_to_server(payload: dict):
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.connect((SERVER_HOST, SERVER_PORT))
-        s.sendall((json.dumps(payload) + "\n").encode("utf-8"))
+def load_private_key():
+    """Carrega a chave privada RSA."""
+    try:
+        with open(PARK_PRIVATE_KEY_PATH, "rb") as f:
+            return serialization.load_pem_private_key(f.read(), password=None)
+    except FileNotFoundError:
+        logging.critical(
+            f"ERRO: Chave privada não encontrada em {PARK_PRIVATE_KEY_PATH}."
+        )
+        return None
 
 
-def sensor_task(sensor: ParkingSpace):
-    estado = sensor.run_once()
-    mensagem = f"Estado do lugar: {estado}"
+def obter_id_do_servidor(sensor_index):
+    """Pede um ID ao servidor via protocolo legado."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.connect((SERVER_HOST, SERVER_PORT))
+            s.sendall(b"REQ_ID\n")
+            resposta = s.recv(1024).decode().strip()
+            if resposta.startswith("ACK_ID"):
+                sid = int(resposta.split()[1])
+                logging.info(f"Sensor {sensor_index} registado com ID: {sid}")
+                return sid
+    except Exception as e:
+        logging.error(f"Erro ao obter ID para sensor {sensor_index}: {e}")
+    return None
 
-    assinatura = PRIVATE_KEY.sign(
+
+def send_secure_update(sensor: ParkingSpace, private_key, sid):
+    """Assina e envia o estado atual do sensor."""
+    estado_texto = "FREE" if sensor.state == "FREE" else "OCCUPIED"
+    mensagem = f"STATUS {sid} {estado_texto}"
+
+    # Assinatura RSA-PSS
+    assinatura_bytes = private_key.sign(
         mensagem.encode("utf-8"),
         padding.PSS(
             mgf=padding.MGF1(hashes.SHA256()),
@@ -42,36 +59,72 @@ def sensor_task(sensor: ParkingSpace):
         hashes.SHA256(),
     )
 
-    with open(CERT_PATH, "r") as f:
-        cert_pem = f.read()
+    try:
+        with open(PARK_CERT_PATH, "r") as f:
+            cert_pem = f.read()
 
-    payload = {
-        "mensagem": mensagem,
-        "assinatura": assinatura.decode("cp437"),
-        "certificado": cert_pem,
-    }
+        payload = {
+            "mensagem": mensagem,
+            "assinatura": assinatura_bytes.decode("cp437"),  # Formato cp437
+            "certificado": cert_pem,
+        }
 
-    send_to_server(payload)
+        # Enviar via TCP
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.connect((SERVER_HOST, SERVER_PORT))
+            s.sendall((json.dumps(payload) + "\n").encode("utf-8"))
+            s.settimeout(5.0)
+            res = s.recv(1024)
+            if res:
+                logging.info(f"[{sid}] Servidor respondeu: {res.decode().strip()}")
+    except Exception as e:
+        logging.error(f"Erro no envio seguro do sensor {sid}: {e}")
 
 
 def main():
     logging.basicConfig(level=logging.INFO, format="[%(levelname)s] %(message)s")
+    key = load_private_key()
+    if not key:
+        return
 
     NUM_SPACES = 30
     sensors = [ParkingSpace() for _ in range(NUM_SPACES)]
-    threads = []
 
-    for sensor in sensors:
-        t = threading.Thread(target=sensor_task, args=(sensor,))
-        t.start()
-        threads.append(t)
+    # PASSO 1: Obter IDs Reais apenas UMA VEZ para todos os sensores
+    sensor_map = {}  # Dicionário para guardar {index_da_lista: id_real_do_servidor}
+    for i in range(NUM_SPACES):
+        sid = obter_id_do_servidor(i)
+        if sid is not None:
+            sensor_map[i] = sid
+        time.sleep(0.1)  # Pequena pausa para não sobrecarregar o socket
 
-    logging.info(f"{NUM_SPACES} sensores iniciados e a enviar dados para o servidor.")
+    logging.info("Simulação dinâmica iniciada. Prima Ctrl+C para parar.")
 
-    for t in threads:
-        t.join()
+    # PASSO 2: Loop contínuo de simulação
+    try:
+        while True:
+            threads = []
+            for i in range(NUM_SPACES):
+                # Se o sensor ainda não tem ID (falhou no arranque), tenta obter
+                if i not in sensor_map:
+                    sensor_map[i] = obter_id_do_servidor(i)
+                    continue
 
-    logging.info("Cliente encerrado com sucesso.")
+                # O sensor decide se muda de estado
+                if sensors[i].decide_state_change():
+                    t = threading.Thread(
+                        target=send_secure_update, args=(sensors[i], key, sensor_map[i])
+                    )
+                    t.start()
+                    threads.append(t)
+
+            for t in threads:
+                t.join()
+
+            # Espera 10 segundos antes da próxima verificação de estado
+            time.sleep(10)
+    except KeyboardInterrupt:
+        logging.info("Simulação interrompida.")
 
 
 if __name__ == "__main__":
