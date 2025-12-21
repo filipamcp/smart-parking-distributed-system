@@ -80,19 +80,43 @@ def process_message(msg: str, lot: ParkingLot) -> str:
 
 
 def handle_secure_message(data: dict, lot: ParkingLot) -> str:
+    """
+    Processa mensagem segura (com assinatura).
+    MODO DEV: Se não houver certificado, processa sem validação.
+    MODO PRODUÇÃO: Valida certificado e assinatura.
+    """
     try:
-        # Validar criptografia
-        verify_certificate_and_message(
-            data["mensagem"], data["assinatura"], data["certificado"]
-        )
+        # Verificar se tem campo 'mensagem'
+        if "mensagem" not in data:
+            logging.error("[SECURITY] Payload inválido: falta 'mensagem'")
+            return "ERROR BAD_FORMAT"
 
-        # EXECUTAR COMANDO REAL: Atualiza o estado das vagas
-        reply_status = process_message(data["mensagem"], lot)
+        mensagem = data["mensagem"]
 
-        logging.info(f"[SECURITY] Mensagem validada e processada: {data['mensagem']}")
+        # ===== MODO DESENVOLVIMENTO (SEM CERTIFICADO) =====
+        if not lot.certificate:
+            logging.info(f"[SECURITY] DEV Mode: {mensagem}")
+            reply_status = process_message(mensagem, lot)
+            return f"ACK DEV_MODE | {reply_status}"
+
+        # ===== MODO PRODUÇÃO (COM CERTIFICADO) =====
+        assinatura = data.get("assinatura", "")
+        certificado = data.get("certificado", "")
+
+        if not assinatura or not certificado:
+            logging.error("[SECURITY] Falta assinatura ou certificado no payload")
+            return "ERROR MISSING_CREDENTIALS"
+
+        # Validar certificado e assinatura
+        verify_certificate_and_message(mensagem, assinatura, certificado)
+
+        # Executar comando
+        reply_status = process_message(mensagem, lot)
+        logging.info(f"[SECURITY] Mensagem validada: {mensagem}")
         return f"ACK SECURE_OK | {reply_status}"
+
     except Exception as e:
-        logging.warning(f"[SECURITY] Falha na validação: {e}")
+        logging.error(f"[SECURITY] Erro na validação: {type(e).__name__} - {str(e)}")
         return "ERROR INVALID_SIGNATURE"
 
 

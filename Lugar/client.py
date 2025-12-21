@@ -32,6 +32,7 @@ def obter_id_do_servidor(sensor_index):
     """Pede um ID ao servidor via protocolo legado."""
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.settimeout(10.0)
             s.connect((SERVER_HOST, SERVER_PORT))
             s.sendall(b"REQ_ID\n")
             resposta = s.recv(1024).decode().strip()
@@ -39,46 +40,78 @@ def obter_id_do_servidor(sensor_index):
                 sid = int(resposta.split()[1])
                 logging.info(f"Sensor {sensor_index} registado com ID: {sid}")
                 return sid
+    except socket.timeout:
+        logging.error(f" Timeout ao obter ID para sensor {sensor_index}")
     except Exception as e:
-        logging.error(f"Erro ao obter ID para sensor {sensor_index}: {e}")
+        logging.error(f" Erro ao obter ID para sensor {sensor_index}: {e}")
     return None
 
 
 def send_secure_update(sensor: ParkingSpace, private_key, sid):
-    """Assina e envia o estado atual do sensor."""
+    """Envia o estado atual do sensor (com ou sem assinatura)."""
     estado_texto = "FREE" if sensor.state == "FREE" else "OCCUPIED"
     mensagem = f"STATUS {sid} {estado_texto}"
 
-    # Assinatura RSA-PSS
-    assinatura_bytes = private_key.sign(
-        mensagem.encode("utf-8"),
-        padding.PSS(
-            mgf=padding.MGF1(hashes.SHA256()),
-            salt_length=padding.PSS.MAX_LENGTH,
-        ),
-        hashes.SHA256(),
-    )
-
+    # ===== VERIFICAR SE EXISTE CERTIFICADO =====
     try:
         with open(PARK_CERT_PATH, "r") as f:
             cert_pem = f.read()
+        has_certificate = True
+    except FileNotFoundError:
+        has_certificate = False
 
+    # ===== MODO DESENVOLVIMENTO (SEM CERTIFICADO) =====
+    if not has_certificate:
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+                s.settimeout(10.0)
+                s.connect((SERVER_HOST, SERVER_PORT))
+                s.sendall((mensagem + "\n").encode("utf-8"))
+                res = s.recv(1024)
+                if res:
+                    response = res.decode().strip()
+                    if "OK" in response:
+                        logging.info(f"[{sid}]  {response}")
+                    else:
+                        logging.warning(f"[{sid}]  {response}")
+        except socket.timeout:
+            logging.error(f"[{sid}] Timeout ao comunicar com servidor")
+        except Exception as e:
+            logging.error(f"[{sid}] Erro: {e}")
+        return
+
+    # ===== MODO PRODUÇÃO (COM CERTIFICADO) =====
+    try:
+        # Assinatura RSA-PSS
+        assinatura_bytes = private_key.sign(
+            mensagem.encode("utf-8"),
+            padding.PSS(
+                mgf=padding.MGF1(hashes.SHA256()),
+                salt_length=padding.PSS.MAX_LENGTH,
+            ),
+            hashes.SHA256(),
+        )
+
+        # Construir payload JSON
         payload = {
             "mensagem": mensagem,
-            "assinatura": assinatura_bytes.decode("cp437"),  # Formato cp437
+            "assinatura": assinatura_bytes.decode("cp437"),
             "certificado": cert_pem,
         }
 
         # Enviar via TCP
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.settimeout(10.0)
             s.connect((SERVER_HOST, SERVER_PORT))
             s.sendall((json.dumps(payload) + "\n").encode("utf-8"))
-            s.settimeout(5.0)
             res = s.recv(1024)
             if res:
-                logging.info(f"[{sid}] Servidor respondeu: {res.decode().strip()}")
+                logging.info(f"[{sid}] Servidor: {res.decode().strip()}")
+
+    except socket.timeout:
+        logging.error(f"[{sid}] Timeout ao enviar atualização segura")
     except Exception as e:
-        logging.error(f"Erro no envio seguro do sensor {sid}: {e}")
+        logging.error(f"[{sid}] Erro no envio seguro: {e}")
 
 
 def main():
