@@ -566,3 +566,41 @@ body {
     flex-direction: column;
     min-height: 400px; /* Ajuste conforme o layout desejado */
 }
+
+/* --- Estilos da Fase 4: Segurança --- */
+
+.header-flex {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+}
+
+.security-badge {
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 20px;
+    text-transform: uppercase;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.3s ease;
+    border: 1px solid transparent;
+}
+
+.security-badge--verified {
+    background-color: #dcfce7;
+    color: #166534;
+    border-color: #bbf7d0;
+}
+
+.security-badge--invalid {
+    background-color: #fee2e2;
+    color: #991b1b;
+    border-color: #fecaca;
+}
+
+/* Ocultar por padrão, o JS decide quando mostrar */
+.hidden {
+    display: none;
+}

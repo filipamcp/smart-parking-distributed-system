@@ -11,7 +11,10 @@
 <body>
 <header class="header">
     <div class="header__content">
-        <h1 class="header__title">Monitor de Parques de Estacionamento</h1>
+        <h1 class="header__title">
+            <span id="title-lock" style="display:none; margin-right: 10px;">🔒</span>
+            Monitor de Parques de Estacionamento
+        </h1>
         <p class="header__subtitle">Selecione um parque para ver os detalhes</p>
         <button id="btn-refresh-global" class="btn btn--refresh-icon" aria-label="Atualizar todos os dados">&#x21BB;</button>
     </div>
@@ -26,8 +29,14 @@
     <section class="panel panel--right">
         <div class="cards-grid">
             <article class="card card--main-details">
-                <h2 class="card__title">Detalhes do Parque</h2>
-                <p class="card__subtitle" id="park-name">A carregar...</p>
+                <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                    <div>
+                        <h2 class="card__title">Detalhes do Parque</h2>
+                        <p class="card__subtitle" id="park-name">A carregar...</p>
+                    </div>
+                    <span id="security-badge" class="security-badge hidden"></span>
+                </div>
+                
                 <div class="details-grid">
                     <div class="details-grid__item">
                         <span class="details-grid__label">Lotação:</span>

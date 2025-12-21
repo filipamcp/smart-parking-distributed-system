@@ -79,6 +79,38 @@ function renderParksList(parksList) {
     });
 }
 
+// FUNÇÃO DE VALIDAÇÃO
+async function validarAssinaturaNoBackend(envelope) {
+    try {
+        const res = await fetch('/verify_secure_data', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(envelope)
+        });
+        const status = await res.json();
+        return status.status === 'valid';
+    } catch (err) {
+        console.error("Erro ao validar no backend:", err);
+        return false;
+    }
+}
+
+// --- FUNÇÃO PARA PREENCHER DADOS PROTEGIDOS ---
+function preencherDadosInterface(info, parkName) {
+    $("park-name").textContent = info.nome || parkName;
+    // Adiciona um selo de segurança visual se os dados forem válidos
+    $("park-name").innerHTML += ' <i class="fa-solid fa-shield-check" style="color: #0f766e;" title="Dados Verificados"></i>';
+    
+    $("lotacao").textContent = info.lotação || info.lugares?.total || 0;
+    $("livre").textContent = info.livre || info.lugares?.livres || 0;
+    $("ocupados").textContent = (info.lotação || info.lugares?.total || 0) - (info.livre || info.lugares?.livres || 0);
+    
+    const t = info.tarifas || info;
+    $("tarifa-base").textContent = t.tarifa_base !== undefined ? t.tarifa_base.toFixed(2) + " €" : "-";
+    $("tarifa-hora").textContent = t["tarifa/h"] !== undefined ? t["tarifa/h"].toFixed(2) + " €/h" : "-";
+    $("tarifa-max").textContent = t.tarifa_max !== undefined ? t.tarifa_max.toFixed(2) + " €" : "-";
+}
+
 // -------------------------
 // SELEÇÃO E CARREGAMENTO
 // -------------------------
@@ -133,7 +165,25 @@ async function carregarTudoDoMeuParque(park) {
 
 async function carregarDadosParqueExterno(park) {
     try {
-        await Promise.all([carregarInfo(park, true), carregarOcupacao(park, true)]);
+        // 1. Chamada ao endpoint seguro
+        const res = await fetch(`${park.apiBase}/secure/info`);
+        if (!res.ok) throw new Error("Falha no fetch seguro");
+        
+        const envelope = await res.json();
+        
+        // 2. Validar assinatura e certificado via nosso backend
+        const eValido = await validarAssinaturaNoBackend(envelope);
+        
+        if (eValido) {
+            console.log("🔒 Dados validados com sucesso para:", park.name);
+            // Preenchemos a UI com os dados dentro de 'mensagem'
+            preencherDadosInterface(envelope.mensagem);
+        } else {
+            console.warn("⚠️ Dados de assinatura INVÁLIDA para:", park.name);
+            $("park-name").textContent = park.name + " (NÃO CONFIÁVEL)";
+        }
+
+        await carregarOcupacao(park, true);
         ocultarCardsPrivados();
         habilitarSimuladorExterno();
     } catch (err) {
@@ -371,8 +421,26 @@ async function calcularCusto() {
     }
 }
 
+async function atualizarTituloSeguranca() {
+    try {
+        const res = await fetch('/auth_status');
+        const data = await res.json();
+            
+        if (data.secure_mode) {
+            // Altera o <title> da página
+            document.title = "🔒 Monitor de Parques";
+            console.log("Sistema operando em modo seguro certificado.");
+        } else {
+            document.title = "⚠️ Monitor de Parques (Não Certificado)";
+        }
+    } catch (err) {
+        document.title = "Monitor de Parques";
+    }
+}
+
 document.addEventListener("DOMContentLoaded", () => {
     fetchParksFromManager();
+    atualizarTituloSeguranca();
     if ($("btn-calc")) $("btn-calc").addEventListener("click", calcularCusto);
     if ($("btn-refresh-global")) $("btn-refresh-global").addEventListener("click", refreshAll);
     setInterval(refreshAll, 30000);

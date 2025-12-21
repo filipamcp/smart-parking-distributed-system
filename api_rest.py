@@ -96,27 +96,29 @@ def lot_security_response(f):
 def get_secure_park_info(lot: ParkingLot):
     """
     Endpoint /secure/info. Devolve a informação completa do parque
-    dentro do envelope seguro.
+    exatamente como pedido no enunciado para interoperabilidade.
     """
     free, occupied = lot.state.get_summary()
+    total_spots = free + occupied
 
-    # Estrutura JSON que será a 'mensagem'
+    # Estrutura JSON "achatada" (flat) conforme as tabelas do enunciado
     message_json = {
         "nome": lot.name,
-        "localizacao": lot.location,
-        "tarifas": {
-            "base": lot.base_rate,
-            "hora": lot.hourly_rate,
-            "max": lot.max_rate,
-        },
-        "lugares": {
-            "total": lot.state.get_total_spots(),
-            "livres": free,
-            "ocupados": occupied,
-        },
-        "estado": lot.state.get_all_spots_info(),  # Lista de spots completos
+        "lotação": total_spots,
+        "livre": free,
+        "tarifa_base": f"{lot.base_rate:.2f}",
+        "tarifa/h": f"{lot.hourly_rate:.2f}",
+        "tarifa_max": f"{lot.max_rate:.2f}",
+        "latitude": lot.location[0],
+        "longitude": lot.location[1],
+        # Extras
+        "estado": (
+            lot.state.get_all_spots_info()
+            if hasattr(lot.state, "get_all_spots_info")
+            else []
+        ),
     }
-    return message_json  # Retorna apenas a mensagem
+    return message_json
 
 
 @lot_security_response
@@ -333,7 +335,7 @@ def create_api(lot: ParkingLot):
     def home():
         return render_template("index.html")
 
-    # --- REGISTO DOS ENDPOINTS SEGUROS (FASE 4) ---
+    # --- REGISTO DOS ENDPOINTS SEGUROS ---
 
     # 1. Endpoint /secure/info
     app.route("/secure/info", methods=["GET"], endpoint="secure_info_endpoint")(
@@ -345,4 +347,53 @@ def create_api(lot: ParkingLot):
         lambda: calculate_secure_cost(app.config["PARKING_LOT"])
     )
 
-    return app
+    # 3. NOVO: Endpoint de Validação para o Cliente Web (Proxy de Segurança)
+    @app.route("/verify_secure_data", methods=["POST"])
+    def verify_secure_data():
+        data = request.json
+        if not data:
+            return jsonify({"status": "invalid", "error": "No data provided"}), 400
+
+        try:
+            # CORREÇÃO: Importa o módulo server que está dentro da pasta Parque
+            from Parque import server
+
+            # O enunciado exige serializar com utf-8 [cite: 176]
+            msg_str = json.dumps(data["mensagem"], sort_keys=True)
+
+            # Chama a função de verificação definida no server.py
+            server.verify_certificate_and_message(
+                msg_str, data["assinatura"], data["certificado"]
+            )
+
+            return (
+                jsonify(
+                    {
+                        "status": "valid",
+                        "message": "Assinatura e Certificado íntegros. Dados confiáveis.",
+                    }
+                ),
+                200,
+            )
+        except ImportError as e:
+            logging.error(
+                f"Erro de importação: {e}. Verifique se a pasta 'Parque' contém o ficheiro '__init__.py'."
+            )
+            return (
+                jsonify(
+                    {"status": "error", "error": "Módulo de segurança não encontrado"}
+                ),
+                500,
+            )
+        except Exception as e:
+            logging.warning(f"Falha na validação solicitada pelo Cliente Web: {e}")
+            return jsonify({"status": "invalid", "error": str(e)}), 400
+
+    @app.route("/auth_status", methods=["GET"])
+    def get_auth_status():
+        lot = app.config["PARKING_LOT"]
+        # Verifica se o certificado foi obtido do gestor
+        is_secure = lot.certificate is not None
+        return jsonify({"secure_mode": is_secure}), 200
+
+    return app  # O return deve ser SEMPRE a última linha da função create_api
