@@ -88,7 +88,7 @@ def check_certificate_expiry(lot):
         # Se faltam menos de 6 horas, renovar
         if time_until_expiry < timedelta(hours=6):
             logging.warning(
-                f"[GESTOR] ⚠️ Certificado expira em {time_until_expiry}. "
+                f"[GESTOR]  Certificado expira em {time_until_expiry}. "
                 f"A agendar renovação..."
             )
             return True
@@ -101,7 +101,7 @@ def check_certificate_expiry(lot):
         return False
 
     except Exception as e:
-        logging.error(f"[GESTOR] ❌ Erro ao verificar certificado: {e}")
+        logging.error(f"[GESTOR] Erro ao verificar certificado: {e}")
         # Em caso de erro, melhor renovar para garantir
         return True
 
@@ -143,12 +143,12 @@ def register_periodically(lot):
 
         # ========== NOVO: VERIFICAR E RENOVAR CERTIFICADO ==========
         if check_certificate_expiry(lot):
-            logging.info("[GESTOR] 🔄 A iniciar renovação de certificado...")
+            logging.info("[GESTOR] A iniciar renovação de certificado...")
 
             if register_with_certificate_once(lot):
-                logging.info("[GESTOR] ✅ Certificado renovado com sucesso!")
+                logging.info("[GESTOR] Certificado renovado com sucesso!")
             else:
-                logging.error("[GESTOR] ❌ FALHA na renovação do certificado!")
+                logging.error("[GESTOR] FALHA na renovação do certificado!")
                 logging.error("[GESTOR] Próxima tentativa em 3 minutos...")
         # ===========================================================
 
@@ -164,11 +164,11 @@ def register_periodically(lot):
             response = requests.post(MANAGER_URL, json=payload, timeout=5)
 
             if response.status_code == 200:
-                logging.info(f"[GESTOR] 💓 Heartbeat OK")
+                logging.info(f"[GESTOR] Heartbeat OK")
             else:
                 logging.warning(
-                    f"[GESTOR] ⚠️ Heartbeat falhou → {response.status_code}"
+                    f"[GESTOR] Heartbeat falhou → {response.status_code}"
                 )
 
         except Exception as e:
-            logging.error(f"[GESTOR] ❌ Erro no heartbeat: {e}")
+            logging.error(f"[GESTOR] Erro no heartbeat: {e}")
