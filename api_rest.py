@@ -62,10 +62,11 @@ def lot_security_response(f):
 
         # Serializar o JSON para string para assinar. sort_keys=True é OBRIGATÓRIO.
         message_str = json.dumps(message_json, sort_keys=True)
+        #mesma ordem no servidor e cliente, mesmo hash
 
         # 2. Gerar a assinatura
         try:
-            signature = lot.sign_message(message_str)
+            signature = lot.sign_message(message_str) #API não sabe criptografia
         except Exception as e:
             logging.error(f"[SEGURANÇA] Falha ao assinar mensagem: {e}")
             signature = "Erro na Assinatura"
@@ -347,7 +348,7 @@ def create_api(lot: ParkingLot):
         lambda: calculate_secure_cost(app.config["PARKING_LOT"])
     )
 
-    # 3. NOVO: Endpoint de Validação para o Cliente Web (Proxy de Segurança)
+    # 3. Endpoint de Validação para o Cliente Web (Proxy de Segurança)
     @app.route("/verify_secure_data", methods=["POST"])
     def verify_secure_data():
         data = request.json

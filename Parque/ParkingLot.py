@@ -100,7 +100,7 @@ class ParkingLot:
         if not self.private_key:
             return ""
 
-        data_to_sign = message.encode("utf-8")
+        data_to_sign = message.encode("utf-8") #convertida em bytes
         signature_bytes = self.private_key.sign(
             data_to_sign,
             padding.PSS(
@@ -110,4 +110,4 @@ class ParkingLot:
             hashes.SHA256(),
         )
         # Codifica para cp437 para evitar problemas no JSON
-        return signature_bytes.decode("cp437")
+        return signature_bytes.decode("cp437") #transporte seguro em JSON
