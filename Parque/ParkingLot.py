@@ -66,7 +66,7 @@ class ParkingLot:
         self.public_key = self.private_key.public_key()
         self.certificate = None
 
-        # --- NOVO: GRAVAR CHAVE PRIVADA PARA O CLIENTE ---
+        # GRAVAR CHAVE PRIVADA PARA O CLIENTE
         try:
             os.makedirs(CERT_DIR, exist_ok=True)  # Garante que a pasta existe
             with open(PARK_PRIVATE_KEY_PATH, "wb") as f:
