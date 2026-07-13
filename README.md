@@ -115,7 +115,7 @@ Retornam os dados encapsulados num objeto JSON contendo a `mensagem`, o `certifi
 
 ---
 
-## 🔐 Segurança e Autenticação (Fase 4)
+## 🔐 Segurança e Autenticação
 
 A arquitetura de segurança baseia-se numa **cadeia de confiança (Chain of Trust)**:
 
