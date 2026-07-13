@@ -1,182 +1,144 @@
-# Gestão de Parques de Estacionamento
+# Smart Parking Distributed System
 
-## Como Executar o Projeto
+![Python](https://img.shields.io/badge/Python-3.8%2B-blue?style=for-the-badge&logo=python&logoColor=white)
+![Flask](https://img.shields.io/badge/Flask-REST%20API-green?style=for-the-badge&logo=flask&logoColor=white)
+![Security](https://img.shields.io/badge/Security-RSA%20%7C%20X.509-red?style=for-the-badge&logo=letsencrypt&logoColor=white)
+![Architecture](https://img.shields.io/badge/Architecture-Distributed%20System-purple?style=for-the-badge)
 
-Para que tudo funcione corretamente, executa o servidor e o cliente a partir da pasta **raiz** do projeto (`Projeto-FSD/`).
-
-### Pré-requisitos
-
-1.  **Instala Dependências:**
-    O projeto utiliza Flask, requests, cryptography e flask-cors.
-
-    *Instala todas as dependências com o seguinte comando:*
-
-    `pip install Flask requests cryptography flask-cors`
-    
-
-2.  **Configura o `config.py`:**
-    Define as configurações de rede cruciais, atualizando a porta do Gestor para `8080`.
-
-    **Se fores correr o SERVIDOR:**
-    Usa `HOST = "0.0.0.0"` para ouvir em todas as redes (incluindo a VPN).
-    
-    ```python
-    # config.py (para a MÁQUINA SERVIDOR)
-    # config.py (para a MÁQUINA SERVIDOR)
-    HOST = "0.0.0.0"       # IP para "ouvir"
-    PORT = 5002            # Porta para os Sensores (TCP)
-    API_PORT = 8000          # Porta para a API REST (HTTP)
-
-    # Endereço do Gestor (fornecido pelos docentes)
-    MANAGER_HOST = "192.168.233.151"
-    MANAGER_PORT = 8080    # <--- CORRIGE para a porta correta da Fase 4
-    
-    BUFFER = 1024
-    MAX_WORKERS = 25
-    INTERVAL = 5   
-    ```
-
-    **Se fores correr um CLIENTE (e ligar a outro PC):**
-    Usa o IP da VPN da máquina que está a correr o servidor.
-    
-    ```python
-    # config.py (para a MÁQUINA CLIENTE)
-    # config.py (para a MÁQUINA CLIENTE)
-    HOST = "10.8.0.254"   # <-- MUDA: Põe o IP da VPN do Servidor
-    PORT = 5002           # Porta para os Sensores (TCP)
-    API_PORT = 8000         # Porta da API (para testes)
-
-    # Endereço do Gestor (não usado pelo cliente, mas bom para testar)
-    MANAGER_HOST = "192.168.233.151"
-    MANAGER_PORT = 8080    # <--- CORRIGE para a porta correta da Fase 4
-    
-    BUFFER = 1024
-    MAX_WORKERS = 25
-    INTERVAL = 5
-    ```
-
-### 1. Arranca o Servidor (Parque)
-
-1.  Confirma que o teu `config.py` tem `HOST = "0.0.0.0"`.
-2.  Abre um terminal na raiz do projeto (`Projeto-FSD/`).
-3.  Executa o comando:
-
-    `python -m Parque.server`
-
-4.  Verifica o log para confirmar que os servidores TCP, REST e o Heartbeat (Registo Certificado) estão a correr.
-5.  **(Importante)** Se estiveres em rede (VPN), verifica qual é o teu IP da VPN (ex: com `ipconfig` ou `ifconfig`) e anota-o.
-
-### 2. Arranca o Cliente (Sensores)
-
-O `client.py` simula múltiplos sensores (`Lugar`) que se ligam ao servidor.
-
-**Modo Local (Servidor e Cliente no mesmo PC):**
-1.  Confirma que o `config.py` tem `HOST = "127.0.0.1"` ou `HOST = "localhost"`.
-2.  Abre um **novo terminal** na raiz do projeto.
-3.  Executa:
-
-    `python -m Lugar.client`
+Um sistema distribuído, seguro e concorrente para a gestão inteligente de parques de estacionamento. O projeto integra comunicação de baixo nível com sensores IoT via TCP, uma API REST pública desenvolvida em Flask, validação criptográfica de dados com chaves RSA/certificados X.509 e um cliente Web em tempo real (Single Page Application).
 
 
-**Modo Rede (Servidor e Clientes em PCs diferentes):**
-1.  Obtém o IP da VPN da máquina que está a correr o servidor.
-2.  Edita o teu `config.py` e coloca esse IP no `HOST`.
-3.  Abre um terminal na raiz do projeto.
-4.  Executa:
-    
-    `python -m Lugar.client`
-    
-5.  Corre isto com várias máquinas cliente em simultâneo.
+## 🏗️ Arquitetura do Sistema
 
-## Como Testar a API REST
+O sistema foi desenhado com base numa arquitetura unificada e thread-safe, garantindo que o estado global dos lugares é partilhado de forma atómica entre os diferentes protocolos de comunicação:
 
-Após o servidor arrancar, testa os *endpoints* da API (que corre na `API_PORT`, ex: 8000) usando o Postman ou o teu browser.
+1. **Servidor Central (`Parque/`):** Gere a concorrência através de multithreading (`ThreadPoolExecutor`), escutando sensores via TCP e servindo a API REST em threads dedicadas sem bloqueios.
+2. **Cliente de Sensores (`Lugar/`):** Simula nós IoT que monitorizam o estado das vagas (`FREE`/`OCCUPIED`) e comunicam eventos via TCP em formato Request-Reply.
+3. **Gestor de Parques (Serviço de Descoberta):** Atua como ponto central para registo (Heartbeat) e como Autoridade de Certificação (CA) para emissão de certificados X.509.
+4. **Cliente Web (`static/` & `templates/`):** Interface gráfica responsiva com mapas interativos (Leaflet), verificação em tempo real de assinaturas digitais e simulador de tarifas.
 
-**URL Base (Exemplo Local):** `http://localhost:8000`
-**URL Base (Exemplo Rede/VPN):** `http://10.8.0.250:8000` (substitui pelo IP do teu servidor)
+---
 
-### Endpoints Disponíveis
+## ✨ Funcionalidades Principais
 
-Vê a lista completa de todos os *endpoints* que a API suporta:
+- **Concorrência Segura:** Proteção de dados partilhados recorrendo a `threading.Lock` para evitar condições de corrida na atribuição de IDs e alteração de estados.
+- **Protocolo TCP Customizado:** Comunicação leve com sensores suportando comandos como `REQ_ID`, `STATUS <id> <state>` e `BYE`.
+- **Criptografia Assimétrica (RSA-PSS + SHA256):** Geração local de pares de chaves e assinatura digital de payloads JSON para garantir a integridade e inrepudiabilidade dos dados.
+- **Tolerância a Faltas e Degradação Graciosa:** Mecanismo de heartbeat automático a cada 3 minutos e modo de resiliência caso o serviço central fique offline.
 
-#### Endpoints Seguros
+---
 
-* **`GET /secure/info`**
-    * **Descrição:** Devolve a informação completa do parque, a assinatura RSA e o certificado PEM.
-    * **Exemplo:** `http://localhost:8000/secure/info`
-* **`GET /secure/custo?tempo=X`**
-    * **Descrição:** Calcula o custo de uma estadia, devolvendo a resposta dentro do envelope seguro com assinatura e certificado.
-    * **Exemplo:** `http://localhost:8000/secure/custo?tempo=90`
+## ⚙️ Pré-requisitos e Instalação
 
-#### Endpoints Obrigatórios
+1. Certifica-te de que tens o **Python 3.8+** instalado no teu sistema.
+2. Clona este repositório e navega para a pasta raiz:
+```bash
+git clone [https://github.com/teu-utilizador/distributed-parking-management-system.git](https://github.com/teu-utilizador/distributed-parking-management-system.git)
+cd distributed-parking-management-system
+```
 
-* **`GET /info`**
-    * **Descrição:** Devolve a informação principal do parque (nome, lotação total, livres, tarifas base, localização).
-    * **Exemplo:** `http://localhost:8000/info`
+3. Instala as dependências necessárias através do `pip`:
+```bash
+pip install Flask requests cryptography flask-cors
 
-* **`GET /cost?tempo=X`**
-    * **Descrição:** Calcula o custo de uma estadia. Requer um parâmetro `tempo` em minutos. (Anteriormente `/custo`).
-    * **Exemplo:** `http://localhost:8000/cost?tempo=90`
-    * **Exemplo Erro 400:** `http://localhost:8000/cost` (devolve erro se faltar o `?tempo=`)
+```
 
-#### Endpoints Adicionais
 
-* **`GET /tariffs`**
-    * **Descrição:** Devolve um JSON com todos os detalhes de tarifas, descontos (Via Verde) e métodos de pagamento.
-    * **Exemplo:** `http://localhost:8000/tariffs`
 
-* **`GET /map`**
-    * **Descrição:** Devolve a estrutura detalhada do parque, incluindo resumo por pisos, vagas especiais (acessibilidade, elétricos) e a lista completa de todas as vagas.
-    * **Exemplo:** `http://localhost:8000/map`
+---
 
-* **`GET /details`**
-    * **Descrição:** Devolve informações de segurança, regras (tempo máximo, veículos) e contactos de apoio.
-    * **Exemplo:** `http://localhost:8000/details`
+## 🚀 Guia de Execução
 
-#### Endpoints de Estatística
+> **Nota:** Todos os comandos devem ser executados a partir do diretório raiz do projeto.
 
-* **`GET /stats/occupancy`**
-    * **Descrição:** Devolve um resumo estatístico da ocupação atual, incluindo a percentagem.
-    * **Exemplo:** `http://localhost:8000/stats/occupancy`
+### 1. Configuração de Rede (`config.py`)
 
-* **`GET /spots/available`**
-    * **Descrição:** Devolve uma lista "leve" apenas com os IDs das vagas que estão "FREE" no momento.
-    * **Exemplo:** `http://localhost:8000/spots/available`
+Antes de iniciar, ajusta o ficheiro `config.py` consoante o teu ambiente de execução (Local vs. Rede/VPN):
 
-* **`GET /stats/prediction`**
-    * **Descrição:** Devolve uma previsão da tendência do parque (a encher/a esvaziar) com base na hora do dia do servidor.
-    * **Exemplo:** `http://localhost:8000/stats/prediction`
+```python
+# Exemplo de configuração (config.py)
+HOST = "0.0.0.0"          # "0.0.0.0" para o Servidor | IP do Servidor para os Clientes
+PORT = 5002               # Porta de escuta TCP para os sensores
+API_PORT = 8000           # Porta HTTP para a API REST
+MANAGER_HOST = "192.168.233.151" # IP do Gestor de Parques (CA)
+MANAGER_PORT = 8080       # Porta do Gestor
+BUFFER = 1024
+MAX_WORKERS = 25          # Limite de threads para o pool TCP
 
-#### Endpoint de Sistema
+```
 
-* **`GET /health`**
-    * **Descrição:** Endpoint simples para verificar se a API está "viva" e a responder.
-    * **Exemplo:** `http://localhost:8000/health`
+### 2. Iniciar o Servidor Central
 
-## Como Confirmar Registo no Gestor
+Inicia o nó principal que irá levantar o servidor TCP, a API REST e a thread de registo contínuo:
 
-O Parque de Estacionamento regista-se automaticamente no serviço central **Gestor de Parques** (fornecido pelos docentes).
+```bash
+python -m Parque.server
 
-### Detalhes do Registo Automático
+```
 
-O processo de registo agora é de dois passos:
+### 3. Iniciar os Sensores (Clientes IoT)
 
-1.  **Registo Inicial (Certificado):** No arranque, envia um `POST` para **`/parque_certificado`** (em vez de `/parque`), incluindo a chave pública (pubKey). Isto obtém o certificado digital.
-2.  **Heartbeat (Renovação):** A cada **3 minutos** (180 segundos), envia um `POST` para **`/parque`** para renovar a sua presença.
+Em outro terminal (na mesma máquina ou em máquinas separadas ligadas à mesma rede), inicia a simulação dos sensores:
 
-* **Endereço do Gestor:** `192.168.233.151:8080` (acessível via VPN).
-* **Periodicidade:** O registo tem de ser renovado a cada 3 minutos (180 segundos).
+```bash
+python -m Lugar.client
 
-### Teste Manual de Confirmação
+```
 
-Confirma se o teu parque está ativo e visível no Gestor, utilizando o Postman para consultar a lista de parques:
+---
 
-1.  **Confirma que o teu servidor está a correr** (para enviar o *heartbeat*).
-2.  **Abre o Postman e envia o seguinte pedido `GET`:**
+## 🔌 Referência da API REST
 
-    ```
-    GET [http://192.168.233.151:8080/parque](http://192.168.233.151:8080/parque)
-    ```
+A API pública permite a integração com clientes externos e interfaces de monitorização. O servidor corre por defeito em `http://localhost:8000`.
 
-* **Resposta (Exemplo de Sucesso):** O teu parque deve aparecer na lista de objetos JSON.
-* **(Verificação Crítica):** Se o teu servidor for desligado, o teu parque deverá ser removido desta lista após 3 minutos.
+### 🛡️ Endpoints Seguros (Envelope Criptográfico)
+
+Retornam os dados encapsulados num objeto JSON contendo a `mensagem`, o `certificado` PEM do parque e a `assinatura` gerada via RSA-PSS.
+
+| Método | Endpoint | Descrição |
+| --- | --- | --- |
+| `GET` | `/secure/info` | Retorna o estado completo do parque com assinatura digital de autenticidade. |
+| `GET` | `/secure/custo?tempo={min}` | Calcula a tarifa para o tempo especificado devolvendo um recibo assinado. |
+
+### 📊 Endpoints Públicos e Estatísticas
+
+| Método | Endpoint | Descrição |
+| --- | --- | --- |
+| `GET` | `/info` | Metadados gerais (nome, lotação máxima, vagas livres, coordenadas GPS). |
+| `GET` | `/cost?tempo={min}` | Simulador de custo rápido para estadias em minutos. |
+| `GET` | `/tariffs` | Tabela detalhada de preços, taxas noturnas, fim de semana e descontos (Via Verde). |
+| `GET` | `/map` | Mapeamento estruturado das vagas por piso e tipos especiais (Elétricos / Mobilidade Reduzida). |
+| `GET` | `/stats/occupancy` | Métricas em tempo real sobre a percentagem de ocupação do parque. |
+| `GET` | `/stats/prediction` | Previsão algorítmica de tendência ("A encher", "Estável", "A esvaziar"). |
+| `GET` | `/spots/available` | Lista leve contendo exclusivamente os IDs das vagas livres no momento. |
+| `GET` | `/health` | Health check para monitorização de estado do serviço. |
+
+---
+
+## 🔐 Segurança e Autenticação (Fase 4)
+
+A arquitetura de segurança baseia-se numa **cadeia de confiança (Chain of Trust)**:
+
+1. **Registo Único:** Ao iniciar, o servidor gera um par de chaves RSA-2048. Envia a chave pública ao Gestor via `POST /parque_certificado` e recebe em retorno um certificado digital X.509 assinado.
+2. **Integridade de Dados:** O JSON das respostas seguras é serializado de forma determinística (`sort_keys=True`) e assinado com a chave privada do parque.
+3. **Manutenção de Sessão:** Uma thread daemon envia um heartbeat a cada 180 segundos (`POST /parque`) para manter o nó ativo na rede de descoberta.
+4. **Validação no Cliente:** O cliente Web interceta os envelopes seguros, extrai a chave pública do certificado e valida matematicamente se a informação foi adulterada por terceiros no trânsito da rede.
+
+---
+
+## 👥 Autores
+
+Projeto desenvolvido no âmbito da unidade curricular de **Fundamentos de Sistemas Distribuídos (2025/2026)** da **Universidade do Minho**:
+
+* **Filipa de Castro**
+* **Maria Alves**
+* **Bruno Sousa**
+
+---
+
+*Desenvolvido com foco em concorrência, segurança e redes distribuídas.*
+
+```
+Podes avançar com o *commit* e *push* para o GitHub sem qualquer receio. Excelente trabalho com o projeto! 🚀 Precisas de ajuda para mais alguma etapa da entrega?
+
+```
