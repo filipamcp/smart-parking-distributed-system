@@ -80,7 +80,7 @@ def check_certificate_expiry(lot):
         now = datetime.now(timezone.utc)
 
         # Obter data de expiração do certificado
-        expires_at = cert.not_valid_after_utc
+        expires_at = cert.not_valid_after.replace(tzinfo=timezone.utc)
 
         # Calcular quanto tempo falta até expirar
         time_until_expiry = expires_at - now

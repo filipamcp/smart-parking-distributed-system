@@ -25,7 +25,11 @@ def verify_certificate_and_message(mensagem: str, assinatura_cp437: str, cert_pe
 
     # Correção para avisos de depreciação usando UTC
     now = datetime.now(timezone.utc)
-    if not (park_cert.not_valid_before_utc <= now <= park_cert.not_valid_after_utc):
+
+    not_before = park_cert.not_valid_before.replace(tzinfo=timezone.utc)
+    not_after = park_cert.not_valid_after.replace(tzinfo=timezone.utc)
+
+    if not (not_before <= now <= not_after):
         raise ValueError("Certificado do Parque fora do período de validade")
 
     # Carregar CA do Gestor
